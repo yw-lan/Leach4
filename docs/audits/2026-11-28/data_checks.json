@@ -1,0 +1,63 @@
+{
+  "schema": {
+    "num_transitions": 115200,
+    "num_episodes": 200,
+    "episode_steps": 576,
+    "obs_dim": 140,
+    "action_min": -0.9707493185997009,
+    "action_max": 1.0,
+    "reward_mean": 0.42865389585494995,
+    "reward_min": -3.0,
+    "reward_max": 0.9999406933784485
+  },
+  "sha256": "7f0ab15f0a31150f949e9dd552de2228a4cf6b3150e57c22923121580d5ff300",
+  "config_matches": true,
+  "scenario_counts_S1_to_S4": [
+    23040,
+    34560,
+    46080,
+    11520
+  ],
+  "policy_counts": [
+    23040,
+    23040,
+    23040,
+    23040,
+    23040
+  ],
+  "action_lag1_corr": 0.9135865694601106,
+  "action_quantiles_0_1_50_99_100": [
+    62.48630791902542,
+    105.50108869075775,
+    156.0000006109476,
+    207.02640443146214,
+    230.0
+  ],
+  "reward_floor_fraction": 0.0025694444444444445,
+  "pcs_for_95pct_of_standardized_variance": 23,
+  "heldout_action_prediction": {
+    "prior_5min_measured_acid_sum": {
+      "rmse_m3h": 8.94447020650303,
+      "r2": 0.8197167175734112
+    },
+    "last_7_OLS": {
+      "rmse_m3h": 8.482530748963072,
+      "r2": 0.8378574128467471
+    },
+    "window_140_OLS": {
+      "rmse_m3h": 7.4233030085011515,
+      "r2": 0.8758231641258466
+    }
+  },
+  "cmd_vs_end_valve_mae_m3h": 0.16240259952717634,
+  "end_true_ph_range": [
+    2.1791036128997803,
+    3.7107460498809814
+  ],
+  "exact_48h_replay_seeds": [
+    1000,
+    1080,
+    1140,
+    1180
+  ]
+}

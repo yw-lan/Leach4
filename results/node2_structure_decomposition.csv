@@ -1,0 +1,6 @@
+stage_label,valid_n,Fa_star_min,Fa_star_max,Fa_star_std,MeasOnly_Linear_R2,MeasOnly_RMSE_m3h,Hidden_Unexplained_Pct,AllVars_Linear_R2,AllVars_Linear_RMSE_m3h,Gain_ratio_max_min,BandHalfWidth_median_m3h
+M0_V1_orig,48,108.7,201.6,23.43,0.5209,16.22,47.9,0.9895,2.4,2.05,4.95
+M1_V1.1_kinetics,48,106.4,198.7,23.18,0.5248,15.98,47.5,0.9865,2.69,1.64,4.94
+M2_A1_grade_only,48,104.5,199.6,24.47,0.4126,18.75,58.7,0.9843,3.06,1.71,5.0
+M2_grade_mineralogy,48,103.4,205.1,24.98,0.5571,16.63,44.3,0.9771,3.78,2.97,5.78
+M5_fullV2,48,101.3,224.7,26.49,0.5877,17.01,41.2,0.9806,3.69,2.5,5.29

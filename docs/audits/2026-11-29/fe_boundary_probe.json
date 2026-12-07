@@ -1,0 +1,253 @@
+{
+  "M5": {
+    "boundary_conditions": "Fe3=0, FeOH3=0, T=70 C; reaction-only rates",
+    "boundary_rates": [
+      {
+        "pH": 3.0,
+        "equilibrium_Fe3_gl": 100.521,
+        "hydrolysis_mol_L_min": 0.0,
+        "Fe3_consumption_gl_min": 0.0,
+        "H_production_mol_L_min": 0.0,
+        "FeOH3_production_gl_min": 0.0,
+        "actual_source_Fe3_gl_min": 0.0,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.0,
+        "acid_increment_mol_L_after_clipped_RK4": 0.0
+      },
+      {
+        "pH": 3.25,
+        "equilibrium_Fe3_gl": 17.875442457652255,
+        "hydrolysis_mol_L_min": 0.0,
+        "Fe3_consumption_gl_min": 0.0,
+        "H_production_mol_L_min": 0.0,
+        "FeOH3_production_gl_min": 0.0,
+        "actual_source_Fe3_gl_min": 0.0,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.0,
+        "acid_increment_mol_L_after_clipped_RK4": 0.0
+      },
+      {
+        "pH": 3.5,
+        "equilibrium_Fe3_gl": 3.1787531267778566,
+        "hydrolysis_mol_L_min": 0.0,
+        "Fe3_consumption_gl_min": 0.0,
+        "H_production_mol_L_min": 0.0,
+        "FeOH3_production_gl_min": 0.0,
+        "actual_source_Fe3_gl_min": 0.0,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.0,
+        "acid_increment_mol_L_after_clipped_RK4": 0.0
+      },
+      {
+        "pH": 3.75,
+        "equilibrium_Fe3_gl": 0.5652711234945907,
+        "hydrolysis_mol_L_min": 0.0,
+        "Fe3_consumption_gl_min": 0.0,
+        "H_production_mol_L_min": 0.0,
+        "FeOH3_production_gl_min": 0.0,
+        "actual_source_Fe3_gl_min": 0.0,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.0,
+        "acid_increment_mol_L_after_clipped_RK4": 0.0
+      },
+      {
+        "pH": 4.0,
+        "equilibrium_Fe3_gl": 0.100521,
+        "hydrolysis_mol_L_min": 0.0,
+        "Fe3_consumption_gl_min": 0.0,
+        "H_production_mol_L_min": 0.0,
+        "FeOH3_production_gl_min": 0.0,
+        "actual_source_Fe3_gl_min": 0.0,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.0,
+        "acid_increment_mol_L_after_clipped_RK4": 0.0
+      }
+    ],
+    "archive_sha256": "16c24e56926d15dbe3e4508c3dc0b824ed790bf9d65cfa04b40cc8dd7b12b8cb",
+    "archive_count": 115200,
+    "Fe3_zero_count": 0,
+    "Fe3_zero_percent": 0.0,
+    "Fe3_negative_count": 0,
+    "Fe3_percentiles_0_1_5_50_95_99_100": [
+      0.7955536246299744,
+      1.083329474925995,
+      1.3097315907478333,
+      1.5745048522949219,
+      1.7699783146381378,
+      1.858090273141861,
+      2.096285820007324
+    ],
+    "zero_pH_percentiles_0_25_50_75_100": [],
+    "zero_in_target_band_count": 0,
+    "zero_archive_indices": [],
+    "zero_episode_groups": []
+  },
+  "M6": {
+    "boundary_conditions": "Fe3=0, FeOH3=0, T=70 C; reaction-only rates",
+    "boundary_rates": [
+      {
+        "pH": 3.0,
+        "equilibrium_Fe3_gl": 4.603366515086859,
+        "hydrolysis_mol_L_min": 7.009784521231122e-21,
+        "Fe3_consumption_gl_min": 3.91461416588152e-19,
+        "H_production_mol_L_min": 2.1029353563693367e-20,
+        "FeOH3_production_gl_min": 7.4913567178397e-19,
+        "actual_source_Fe3_gl_min": -3.91461416588152e-19,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 3.9143107989578243e-20,
+        "acid_increment_mol_L_after_clipped_RK4": 0.0
+      },
+      {
+        "pH": 3.25,
+        "equilibrium_Fe3_gl": 1.1430771789421266,
+        "hydrolysis_mol_L_min": 1.9551245259080966e-09,
+        "Fe3_consumption_gl_min": 1.0918392914933765e-07,
+        "H_production_mol_L_min": 5.86537357772429e-09,
+        "FeOH3_production_gl_min": 2.089441580837983e-07,
+        "actual_source_Fe3_gl_min": -1.0918392914933648e-07,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 1.091791040368741e-08,
+        "acid_increment_mol_L_after_clipped_RK4": 5.865114366399027e-10
+      },
+      {
+        "pH": 3.5,
+        "equilibrium_Fe3_gl": 0.2838412784939072,
+        "hydrolysis_mol_L_min": 5.4786353719922066e-05,
+        "Fe3_consumption_gl_min": 0.003059543923489048,
+        "H_production_mol_L_min": 0.0001643590611597662,
+        "FeOH3_production_gl_min": 0.005855017622048072,
+        "actual_source_Fe3_gl_min": -0.0030595439234890743,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.0003037810277352426,
+        "acid_increment_mol_L_after_clipped_RK4": 1.6319152712072904e-05
+      },
+      {
+        "pH": 3.75,
+        "equilibrium_Fe3_gl": 0.070481567527764,
+        "hydrolysis_mol_L_min": 0.0005914415444142897,
+        "Fe3_consumption_gl_min": 0.03302905304781601,
+        "H_production_mol_L_min": 0.0017743246332428692,
+        "FeOH3_production_gl_min": 0.06320735785155515,
+        "actual_source_Fe3_gl_min": -0.033029053047816066,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.003211991517937875,
+        "acid_increment_mol_L_after_clipped_RK4": 0.00017254856395046338
+      },
+      {
+        "pH": 4.0,
+        "equilibrium_Fe3_gl": 0.017501511364131587,
+        "hydrolysis_mol_L_min": 0.000980312728611182,
+        "Fe3_consumption_gl_min": 0.05474556432929145,
+        "H_production_mol_L_min": 0.0029409381858335457,
+        "FeOH3_production_gl_min": 0.10476602130667702,
+        "actual_source_Fe3_gl_min": -0.05474556432929145,
+        "closed_iron_free_tank_dt_min": 0.1,
+        "created_total_Fe_gl_after_clipped_RK4": 0.005377160378921462,
+        "acid_increment_mol_L_after_clipped_RK4": 0.0002888616910513811
+      }
+    ],
+    "archive_sha256": "10526ad1523a823dfba06a1d31465945afb96df405c8cea6cdb70f549565941c",
+    "archive_count": 115200,
+    "Fe3_zero_count": 27,
+    "Fe3_zero_percent": 0.0234375,
+    "Fe3_negative_count": 0,
+    "Fe3_percentiles_0_1_5_50_95_99_100": [
+      0.0,
+      0.1618185694515705,
+      0.3249147281050682,
+      0.9591125249862671,
+      1.6419026851654053,
+      1.8922630810737608,
+      2.536618232727051
+    ],
+    "zero_pH_percentiles_0_25_50_75_100": [
+      3.613335609436035,
+      3.6313443183898926,
+      3.6372265815734863,
+      3.6428287029266357,
+      3.658569097518921
+    ],
+    "zero_in_target_band_count": 0,
+    "zero_archive_indices": [
+      1710,
+      1712,
+      1714,
+      1715,
+      1716,
+      1722,
+      104678,
+      104679,
+      104680,
+      104681,
+      104682,
+      104683,
+      105926,
+      105927,
+      105928,
+      105929,
+      105930,
+      105931,
+      105932,
+      105933,
+      105934,
+      105935,
+      105937,
+      105938,
+      105939,
+      105940,
+      105941
+    ],
+    "zero_episode_groups": [
+      {
+        "episode_id": 2,
+        "count": 6,
+        "scenario_ids": [
+          2
+        ],
+        "policy_ids": [
+          0
+        ],
+        "pH_range": [
+          3.654439926147461,
+          3.658569097518921
+        ]
+      },
+      {
+        "episode_id": 181,
+        "count": 6,
+        "scenario_ids": [
+          3
+        ],
+        "policy_ids": [
+          2
+        ],
+        "pH_range": [
+          3.613335609436035,
+          3.6208932399749756
+        ]
+      },
+      {
+        "episode_id": 183,
+        "count": 15,
+        "scenario_ids": [
+          3
+        ],
+        "policy_ids": [
+          0
+        ],
+        "pH_range": [
+          3.630946397781372,
+          3.642848014831543
+        ]
+      }
+    ]
+  },
+  "limitations": [
+    "Boundary rates demonstrate nonnegative invariance of the unprojected reaction model can fail; whole-tank iron inflow is omitted.",
+    "Closed iron-free tank is a controlled boundary counterexample through the actual reaction/RK4 methods, not a replay of a production trajectory.",
+    "Archived exact-zero Fe3 establishes that actual M6 trajectories reach the projected boundary, not their cumulative iron or proton balance error.",
+    "No claim that this rare stored boundary event explains the average improvement or fast learning; requires instrumented conservation and performance ablations.",
+    "Only tank 3 block-end snapshots are available; cannot exclude unrecorded clipping in other tanks or minutes."
+  ],
+  "plant_sha256": "9d7c21c968d338ad57fa47aba4a795af57c22e615aa6e191a16336e3d5e2312f"
+}

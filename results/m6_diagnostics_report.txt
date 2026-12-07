@@ -1,0 +1,13 @@
+=== Module 1 + A2 (M6) Diagnostics Complete (555.5s) ===
+M6 Retuned PID: Ind(g=2.7, ki=1.2, db=0.0) | FF(g=2.7, ki=1.2, db=0.0)
+
+--- Paired-CRN 40-Episode Baseline & S5 OOD Comparison ---
+           stage  Oracle_W4321_OOB  Oracle_S5_OOB  Oracle_S5_Sat  Manual_W4321_OOB  Manual_S5_OOB  IndPID_W4321_OOB  IndPID_S5_OOB  FFPID_W4321_OOB  FFPID_S5_OOB  FFPID_OAR_lt30  FFPID_UAR_gt35  FFPID_Return  FFPID_1m_W4321_OOB  FFPID_1m_S5_OOB
+ M5_no_inband_Fe              2.95           2.97            0.0             45.88          48.55             40.84          41.36            25.13         31.47           10.77           13.27         352.1               26.69            34.82
+    M6_Fe_oldPID              0.03           0.52            0.0              8.33          12.48              8.52          12.05             4.46          5.95            3.17            1.05         500.0                3.41             4.89
+M6_Fe_retunedPID              0.03           0.52            0.0              8.33          12.48              3.29           5.89             1.55          4.05            1.49            0.04         527.6                1.17             2.87
+
+--- Titration Band, Slope Asymmetry & Linearity Comparison ---
+               stage  valid_n  Fa325_min  Fa325_max  BandWidth_30_35_median_m3h  InBand_SlopeAsym_median  CrossRegime_GainRatio  MeasOnly_R2  AllVars_R2  AllVars_RMSE_m3h
+     M5_no_inband_Fe       48      100.9      209.8                       11.23                     1.68                   2.31       0.4575      0.9791              3.57
+M6_inband_Fe_coupled       48       97.4      181.8                       37.53                     2.19                   4.11       0.1988      0.9773              2.81

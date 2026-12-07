@@ -1,0 +1,72 @@
+﻿..\.venv_leach\Scripts\python.exe : test_01_controller_backward_compat_1min (test_offline_corl.TestOfflineCORLPhase2.te
+st_01_controller_backward_compat_1min)
+所在位置 行:2 字符: 32
++ ... NG='utf-8'; ..\.venv_leach\Scripts\python.exe -u -m unittest discover ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (test_01_control...rd_compat_1min):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+1. Verify `decision_minutes=1` matches Phase-1 `act()` step-by-step across S1-S4 (and CSV KPIs). ... ok
+test_02_warmup_burnin_and_window_causality (test_offline_corl.TestOfflineCORLPhase2.test_02_warmup_burnin_and_window_ca
+usality)
+2. Verify t=0 window rows are non-constant real warm-up frames and action only affects `next_obs`. ... ok
+test_03_episode_length_and_truncation (test_offline_corl.TestOfflineCORLPhase2.test_03_episode_length_and_truncation)
+3. Verify truncation occurs strictly at step 576 with exact 2880 1-min diagnostic records. ... ok
+test_04_bumpless_handover (test_offline_corl.TestOfflineCORLPhase2.test_04_bumpless_handover)
+4. Verify first post-handover command delta <= 10 m3/h for noise-free standard FF+PID. ... ok
+test_05_reward_continuity_and_range (test_offline_corl.TestOfflineCORLPhase2.test_05_reward_continuity_and_range)
+5. Verify C^0 continuity across pH 3.0 & 3.5 boundaries (+0.35 outside) and R_k in [-3, 1]. ... ok
+test_06_offline_npz_schema_and_zero_leakage (test_offline_corl.TestOfflineCORLPhase2.test_06_offline_npz_schema_and_zer
+o_leakage)
+6. Verify required `.npz` fields, forbidden key interception, `next_obs` match, and 200 timeouts. ... ok
+test_07_dataset_composition (test_offline_corl.TestOfflineCORLPhase2.test_07_dataset_composition)
+7. Verify collection schedule strictly satisfies 4:3:2:1 scenarios and 25% x 4 policies. ... ok
+test_08_five_agents_gpu_update_step (test_offline_corl.TestOfflineCORLPhase2.test_08_five_agents_gpu_update_step)
+8. Verify all 5 algorithms execute finite-loss updates with non-zero gradients on `cuda:0`. ... ok
+test_09_torch_vs_numpy_inference_exact_match (test_offline_corl.TestOfflineCORLPhase2.test_09_torch_vs_numpy_inference_
+exact_match)
+9. Verify PyTorch GPU vs pure-NumPy inference match (`np.allclose(..., atol=1e-5)`), incl. BCQ Z. ... ok
+test_10_smoke_pipeline (test_offline_corl.TestOfflineCORLPhase2.test_10_smoke_pipeline)
+[Hardware Guardrail] Avail RAM = 9.06 GB | Device = cuda:0 | Vectorized seeds/group = 1 | Pure-NumPy eval workers = 4
+[BC            seeds=[0] | step   2000/2000]  1.03 ms/step | metrics={'bc_mse': 0.0}
+[BCQ           seeds=[0] | step   2000/2000]  6.35 ms/step | metrics={'vae_loss': 0.0, 'critic_loss': 0.018, 'actor_loss': -4.911, 'q_mean': 4.858}
+[TD3_BC        seeds=[0] | step   2000/2000]  3.08 ms/step | metrics={'critic_loss': 0.006, 'actor_loss': -2.212, 'q_mean': 2.597}
+[CQL           seeds=[0] | step   2000/2000] 10.50 ms/step | metrics={'critic_loss': 3.618, 'cql_diff': 1.894, 'cql_alpha_eff': 0.518, 'actor_loss': 0.42, 'q_mean': 1.428}
+[IQL           seeds=[0] | step   2000/2000]  4.50 ms/step | metrics={'vf_loss': 0.004, 'critic_loss': 0.098, 'actor_loss': 0.603, 'q_mean': 4.894}
+Running final test evaluation on ID seeds [2004] x S1-S4 & OOD S5 [5001]...
+10. End-to-end smoke test: collect mini dataset -> 1 seed x 2k steps x 5 algos + closed-loop eval. ... ok
+test_11_v2_linear_lagrange_cql_and_shift_schedule (test_offline_corl.TestOfflineCORLPhase2.test_11_v2_linear_lagrange_c
+ql_and_shift_schedule)
+11. Verify V2 Linear-BC, Linear-TD3+BC, Lagrange CQL, CQL_FIXED, and 6x8h 200-seed schedule. ... ok
+test_hard_upper_ph3_ceiling_under_extreme_acid_starvation (test_simulator.TestZhuyeThreeTankSimulator.test_hard_upper_p
+h3_ceiling_under_extreme_acid_starvation)
+Verify Fe3+/Al3+ hydrolysis wall + Fe(OH)3 passivation strictly caps pH3 <= 3.80 under severe under-acid. ... ok
+test_monotonic_titration_and_steep_curvature_near_target (test_simulator.TestZhuyeThreeTankSimulator.test_monotonic_tit
+ration_and_steep_curvature_near_target)
+Verify pH solver is strictly monotonic and significantly steeper near pH 3.25 than in Tank 1#. ... ok
+test_nominal_cascade_profile_and_dual_path_delay (test_simulator.TestZhuyeThreeTankSimulator.test_nominal_cascade_profi
+le_and_dual_path_delay)
+Verify Tank 1# < Tank 2# < Tank 3# pH progression and faster Path-2 (Fa2) vs Path-1 (Fa1) lag. ... ok
+test_reaction_stoichiometric_invariants_exact (test_simulator.TestZhuyeThreeTankSimulator.test_reaction_stoichiometric_
+invariants_exact)
+Verify machine-precision conservation of Zn, Fe, SO4, and proton-alkalinity in R(x, T). ... ok
+test_v2_actuator_stiction_lock_and_slip (test_simulator.TestZhuyeThreeTankSimulator.test_v2_actuator_stiction_lock_and_
+slip)
+Stage 2.5: Verify inner-loop deadband stiction locks < S and slips >= S. ... ok
+test_v2_m1_kinetics_self_consistency_and_nominal_anchor (test_simulator.TestZhuyeThreeTankSimulator.test_v2_m1_kinetics
+_self_consistency_and_nominal_anchor)
+Stage 1.3: Verify M1 eliminates ZnO fast/slow inversion across all 3 tanks & anchors pH3 ~ 3.25. ... ok
+test_v2_m5_diverse_warmup_and_identical_t0_state (test_simulator.TestZhuyeThreeTankSimulator.test_v2_m5_diverse_warmup_
+and_identical_t0_state)
+Stage 2.6: Verify M5 non-stationary handover spread & exact t=0 match between 5m and 1m wrappers. ... ok
+test_v2_ph_probe_flush_hold_and_smooth_recovery (test_simulator.TestZhuyeThreeTankSimulator.test_v2_ph_probe_flush_hold
+_and_smooth_recovery)
+Stage 2.4: Verify pH transmitter holds constant during 4-min flush & recovers via 1st-order lag. ... ok
+test_zero_oracle_leakage_and_7channel_interface (test_simulator.TestZhuyeThreeTankSimulator.test_zero_oracle_leakage_an
+d_7channel_interface)
+Verify 7-channel DCS boundary, zero forbidden oracle fields, and clean rollout of all 4 controllers. ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 166.337s
+
+OK

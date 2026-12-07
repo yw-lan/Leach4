@@ -1,0 +1,19 @@
+Numerical buffer diagnostic, 2026-11-29
+
+Target pH roots are certified for this single fixed nominal feed only.
+M5 stationary acid-flow width: 10.4520744900 m3/h.
+M5 with only five M6 hydrolysis-law parameters substituted: 35.9028099898 m3/h.
+Ratio: 3.4349936966. This is not the full M6 scenario distribution.
+Maximum scaled steady-balance residual: 6.57e-14 per minute.
+Solver uses per-tank adaptive BDF initialization, bounded least-squares balance solution, and scalar Brent roots.
+All concentrations except titratable acid are bounded nonnegative in the accepted algebraic solutions.
+No production source files or archived data were changed.
+
+Legacy diagnostic's nominal M5 pH 3.50 acid-flow root, independently integrated 1000 min, gives pH 3.542166158840.
+Finite settling and carrying previous trial state biases this particular legacy root. Do not treat the original distribution-level 3.34-fold claim as an independently verified constant.
+
+Important boundary finding:
+At acid flow 105.74951171875 m3/h, the hydrolysis-only version's BDF solution has tank-3 Fe3 = -0.04717923505729122 g/L, with RHS residual about 1e-14. Setting Fe3 to zero gives dC_Fe3/dt = -0.0013780255441354517 g/L/min.
+The nonnegative least-squares solution fails its residual gate (0.001364...). This is retained in buffer_probe.json / CSV failed_attempts.
+The M6 softplus forward-hydrolysis rate remains positive at zero aqueous iron, whereas the production RK4 integrator clips negative concentrations after the step. This warrants a physical nonnegativity and iron/proton conservation audit.
+This probe is outside the target-band roots and only swaps the hydrolysis law into M5; it does NOT measure how often clipping affects full M6 training/evaluation trajectories, nor establish that it explains baseline performance.

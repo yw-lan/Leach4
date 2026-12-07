@@ -1,0 +1,44 @@
+{
+  "linear_probe": {
+    "episode_count": 48,
+    "aggregate_count": 4
+  },
+  "horizon": {
+    "episode_count": 72,
+    "aggregate_count": 6
+  },
+  "M5": {
+    "dataset_sha256": "7f0ab15f0a31150f949e9dd552de2228a4cf6b3150e57c22923121580d5ff300",
+    "mean_reward": 0.42865389585494995,
+    "reward_above_point8_fraction": 0.34633680555555557,
+    "block_end_true_OOB_pct": 38.94357638888889,
+    "block_end_zero_Fe3_count": 0
+  },
+  "M6": {
+    "dataset_sha256": "8c8416948bb2630a456f4fba7e1cbedd2773292c0586f617ba6b616e68787caa",
+    "mean_reward": 0.8255548477172852,
+    "reward_above_point8_fraction": 0.7638541666666666,
+    "block_end_true_OOB_pct": 6.364583333333333,
+    "block_end_zero_Fe3_count": 27
+  },
+  "nominal_stationary_widths_m3h": {
+    "M5": 10.452074489968027,
+    "M5_with_M6_hydrolysis_law_only": 35.90280998984743
+  },
+  "boundary_counterexample": "actual reaction/RK4 methods create iron in an initially iron-free closed M6 tank; not a measure of full trajectory error",
+  "source_hashes_at_verification": {
+    "config.py": "f0acc013bb64183794b8007ea05d9555680b8698a4dd4ae5bb91b4948493d7f1",
+    "leach_plant.py": "9d7c21c968d338ad57fa47aba4a795af57c22e615aa6e191a16336e3d5e2312f",
+    "disturbances.py": "45be39262c20df4079c696ca732d40d65216b9aa6015c97e4c378ce1d6987172",
+    "multi_rate_env.py": "e1952ddbfaad8ed50aec8f4653abdf0eae42fd0c9e7ccc2f493f80710d1fc77f",
+    "closed_loop_eval.py": "d20ad0a9cfccf3dea0e155a786d2d65cef0eb18fa9e62b358e0c5a589627a16c",
+    "corl_algorithms\\td3_bc.py": "911828954c11d0190b4278d7b26d1ec321500aeedae3b5519f0ac2ec43624447",
+    "offline_interface.py": "2342fb9eda7c260d6085f3c7449f78f7d40bc19f4b429dec4b5585e87ff6eebf",
+    "docs\\audits\\2026-11-29\\buffer_probe.py": "278eb2a54573853f70b2a159e82d1bfe66808119319e6862cda83d121d9e7826",
+    "docs\\audits\\2026-11-29\\fe_boundary_probe.py": "46b025dd178690b888339d005594b23ebe39005410ecff1dd8130d1b74383745",
+    "docs\\audits\\2026-11-29\\horizon_probe.py": "0d2cc731deef49ea2bfd4b7c474b05dcdc92eba8749fed27af7d2c94b364bf15",
+    "docs\\audits\\2026-11-29\\linear_probe.py": "1c9795b6e63e5c90a32133af8b00b32f4c1dbdf7c1336399bf57c7b6d17615ef",
+    "docs\\audits\\2026-11-29\\probe_difficulty_mechanisms.py": "48e6487649dabc7a36b73e9cb32f25ff1bc1527d3ad8628f428537f5b4ddb6e0",
+    "docs\\audits\\2026-11-29\\verify_difficulty_evidence.py": "f2e28fb2ce8c2e0e8506618e420bb3246fe0fa8d6c5eefb818648a86aa794a10"
+  }
+}
