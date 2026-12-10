@@ -1,0 +1,16 @@
+{
+  "seeds": [
+    20027,
+    40003
+  ],
+  "predeclared_pick": "largest block per R1-R3, +15 min or midpoint",
+  "controller_seed": 73051,
+  "intervention_min": 5,
+  "horizon_min": 180,
+  "checked": [
+    "same complete reset copy",
+    "same applied disturbance every minute",
+    "same post-intervention commands in fixed_commands arm",
+    "medium branch reproduces original reference pH exactly in both arms"
+  ]
+}

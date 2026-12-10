@@ -497,6 +497,8 @@ def _collect_single_episode(task_and_cfg: tuple[dict[str, Any], LeachBenchmarkCo
     m3_true_5m = np.array([diag[(i + 1) * dt_m - 1].get("m3_true_th", 0.0) for i in range(n_steps)], dtype=np.float32)
     iso_5m = np.array([bool(diag[(i + 1) * dt_m - 1].get("iso_shift_active", False)) for i in range(n_steps)], dtype=np.bool_)
     regime_5m = np.array([int(diag[i * dt_m + 2].get("regime_id", 1)) for i in range(n_steps)], dtype=np.int8)
+    rflag_1m = np.array([int(d.get("regime_flag", 0)) for d in diag], dtype=np.int8)
+    rflag_5m = np.bitwise_or.reduce(rflag_1m.reshape(n_steps, dt_m), axis=1).astype(np.int8)
     ph3_true_1m = np.array([d["pH3_true"] for d in diag], dtype=np.float32)
     regime_1m = np.array([int(d.get("regime_id", 1)) for d in diag], dtype=np.int8)
 
@@ -523,8 +525,10 @@ def _collect_single_episode(task_and_cfg: tuple[dict[str, Any], LeachBenchmarkCo
             "m3_true_5m": m3_true_5m,
             "iso_shift_5m": iso_5m,
             "regime_5m": regime_5m,
+            "regime_flag_5m": rflag_5m,
             "ph3_true_1m": ph3_true_1m,
             "regime_1m": regime_1m,
+            "regime_flag_1m": rflag_1m,
         },
     }
 
@@ -554,6 +558,7 @@ def collect_dataset_in_memory(
 
     ph_t_list, fe_t_list, cf_t_list, beta_t_list, sz1_t_list, fa_t_list = [], [], [], [], [], []
     fa1_t_list, fa2_t_list, m3_t_list, iso_t_list, ph1m_list, reg1m_list = [], [], [], [], [], []
+    rflag5_list, rflag1m_list = [], []
     ep_summaries: list[dict[str, Any]] = []
 
     for r in results:
@@ -585,6 +590,8 @@ def collect_dataset_in_memory(
         iso_t_list.append(da["iso_shift_5m"])
         ph1m_list.append(da["ph3_true_1m"])
         reg1m_list.append(da["regime_1m"])
+        rflag5_list.append(da["regime_flag_5m"])
+        rflag1m_list.append(da["regime_flag_1m"])
 
         ep_summaries.append({**t, **r["kpis"]})
 
@@ -622,6 +629,8 @@ def collect_dataset_in_memory(
         "iso_shift_5m": np.concatenate(iso_t_list, axis=0),
         "pH3_true_1m": np.stack(ph1m_list, axis=0),
         "regime_id_1m": np.stack(reg1m_list, axis=0),
+        "regime_flag_5m": np.concatenate(rflag5_list, axis=0),
+        "regime_flag_1m": np.stack(rflag1m_list, axis=0),
     }
     return dataset, diagnostics_npz, ep_summaries
 

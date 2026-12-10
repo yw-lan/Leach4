@@ -1,0 +1,26 @@
+{
+  "track_a_mixed_10ep": {
+    "pass": true,
+    "n_transitions": 14400,
+    "n_jump_steps_audited": 322,
+    "continuity_max_abs_err": 0.0,
+    "jump_base_to_prev_cmd_m3h": 0.20496343076229095,
+    "jump_base_to_cur_cmd_m3h": 14.570535659790039,
+    "jump_next_to_cur_cmd_m3h": 1.279087781906128,
+    "roundtrip_max_abs_err": 4.76837158203125e-07,
+    "feature_batch_single_max_err": 0.0,
+    "phys_feat_dim": 42
+  },
+  "track_b_clean_good_10ep": {
+    "pass": true,
+    "n_transitions": 14400,
+    "n_jump_steps_audited": 72,
+    "continuity_max_abs_err": 0.0,
+    "jump_base_to_prev_cmd_m3h": 0.22743532061576843,
+    "jump_base_to_cur_cmd_m3h": 15.992183685302734,
+    "jump_next_to_cur_cmd_m3h": 1.5837258100509644,
+    "roundtrip_max_abs_err": 0.0,
+    "feature_batch_single_max_err": 0.0,
+    "phys_feat_dim": 42
+  }
+}

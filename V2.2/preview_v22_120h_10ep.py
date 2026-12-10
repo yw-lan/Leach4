@@ -55,9 +55,9 @@ from seed_manifest import load_seed_manifest
 REGIME_ZH: dict[int, str] = {
     1: "R1 常规双槽",
     2: "R2 低负荷大滞后",
-    3: "R3 高负荷三槽全开",
-    4: "R4a 等总量切槽",
-    5: "R4b 混合液停泵",
+    3: "R3 高负荷三槽溢流",
+    4: "R4a 等量切槽(+105m尾迹)",
+    5: "R4b 混合液停泵(+95m尾迹)",
 }
 REGIME_COLORS: dict[int, str] = {
     1: "#d9f0d3",
@@ -332,7 +332,7 @@ def _plot_v22_120h_figure(sim: dict[str, Any], fig_idx: int, out_path: Path) -> 
                         zorder=1,
                     )
 
-    # ---- Panel 1: pH3_true + Regime Ribbons + Oracle ----
+    # ---- Panel 1: pH3_true + Regime Ribbons + Post-Event Hydraulic Wake Hatching + Oracle ----
     ax0 = axs[0]
     present_rids: list[int] = []
     for t0_s, t1_s, rid in spans:
@@ -350,6 +350,30 @@ def _plot_v22_120h_figure(sim: dict[str, Any], fig_idx: int, out_path: Path) -> 
                 fontweight="bold",
                 color="#1e293b",
             )
+    wake_kept = np.array(
+        [bool(d.get("iso_wake_active", False) or d.get("fmix_wake_active", False)) for d in d_b_kept],
+        dtype=np.bool_,
+    )
+    if np.any(wake_kept):
+        w_i = 0
+        while w_i < len(wake_kept):
+            if wake_kept[w_i]:
+                w_j = w_i + 1
+                while w_j < len(wake_kept) and wake_kept[w_j]:
+                    w_j += 1
+                ax0.axvspan(
+                    float(t_kept[w_i]),
+                    float(t_kept[w_j - 1]),
+                    facecolor="none",
+                    edgecolor="#64748b",
+                    hatch="..",
+                    alpha=0.35,
+                    lw=0.0,
+                    zorder=0.5,
+                )
+                w_i = w_j
+            else:
+                w_i += 1
     ax0.axhline(3.00, color="#dc2626", ls="--", lw=1.05)
     ax0.axhline(3.50, color="#ea580c", ls="--", lw=1.05)
     ax0.axhline(3.25, color="#334155", ls=":", lw=0.85, alpha=0.75)
@@ -453,11 +477,11 @@ def _plot_v22_120h_figure(sim: dict[str, Any], fig_idx: int, out_path: Path) -> 
     mtot_all = m1_all + m2_all + m3_all
     m3_on_pct = 100.0 * float(np.mean(m3_all[cut_min:] > 0.5))
 
-    ax2.plot(t_all, mtot_all, color="#0f172a", lw=1.35, ls="--", zorder=6, label="总焙砂 M_tot = M1+M2+M3 (簇内异步微调; R4a切槽段严格恒定)")
-    ax2.plot(t_all, m1_all, color="#8c564b", lw=1.50, zorder=5, label="1#焙砂给料 M1 (t/h)")
-    ax2.plot(t_all, m2_all, color="#16a34a", lw=1.45, zorder=5, label="2#焙砂给料 M2 (t/h, 换档错峰5–25m)")
+    ax2.plot(t_all, mtot_all, color="#0f172a", lw=1.35, ls="--", zorder=6, label="总焙砂 M_tot = M1+M2+M3 (实测档位单台异步阶梯 + 自然微波动)")
+    ax2.plot(t_all, m1_all, color="#8c564b", lw=1.50, zorder=5, label="1#焙砂给料 M1 (t/h, 主档 20/25/26)")
+    ax2.plot(t_all, m2_all, color="#16a34a", lw=1.45, zorder=5, label="2#焙砂给料 M2 (t/h, 主档 15/20/25, 错峰45–105m)")
     ax2.fill_between(t_all, 0.0, m3_all, color="#9333ea", alpha=0.18, zorder=3)
-    ax2.plot(t_all, m3_all, color="#9333ea", lw=1.70, zorder=7, label=f"3#直投焙砂 M3 (开启占比={m3_on_pct:.1f}%: R3三槽全开 + R4a等量切槽)")
+    ax2.plot(t_all, m3_all, color="#9333ea", lw=1.70, zorder=7, label=f"3#直投焙砂 M3 (开启占比={m3_on_pct:.1f}%: M1+M2≥50溢流联动 + R4a等量切槽)")
     ax2.set_ylabel("各槽及总焙砂 (t/h)")
     ax2.set_ylim(-1.5, 68.0)
     ax2.legend(loc="upper right", ncol=2, fontsize=7.8, framealpha=0.92)

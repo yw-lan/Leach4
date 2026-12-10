@@ -700,10 +700,15 @@ def evaluate_5min_episode_metrics(
     s_zno_1 = np.array([d.get("s_zno_1_gl", 0.0) for d in diag], dtype=np.float64)
     s_zno_3 = np.array([d.get("s_zno_3_gl", d.get("s_zno_s_3_gl", 0.0)) for d in diag], dtype=np.float64)
     iso_raw = np.array([bool(d.get("iso_shift_active", False)) for d in diag], dtype=np.bool_)
-    # Include 45-min downstream hydraulic propagation window after Iso-Total Shift
-    iso_eval = iso_raw.copy()
-    for idx_i in np.flatnonzero(iso_raw):
-        iso_eval[idx_i : min(len(iso_eval), idx_i + 45)] = True
+    reg_flags = np.array([int(d.get("regime_flag", 0)) for d in diag], dtype=np.int32)
+    has_rflags = any("regime_flag" in d for d in diag)
+    # Include 105-min downstream hydraulic settling wake after Iso-Total Shift (`bit 1` when regime_flag is logged)
+    if has_rflags:
+        iso_eval = (reg_flags & 2) != 0
+    else:
+        iso_eval = iso_raw.copy()
+        for idx_i in np.flatnonzero(iso_raw):
+            iso_eval[idx_i : min(len(iso_eval), idx_i + 105)] = True
     iso_oob = float(100.0 * np.mean(~in_band[iso_eval])) if np.any(iso_eval) else 0.0
 
     # Minute-weighted per-regime counts & OOB% (NaN when a regime did not appear in this week)
@@ -717,6 +722,12 @@ def evaluate_5min_episode_metrics(
         ("R4a", reg_ids == 4),
         ("R4b", reg_ids == 5),
         ("R4", (reg_ids == 4) | (reg_ids == 5)),
+        ("Transient", ((reg_flags & 14) != 0) if has_rflags else ((reg_ids == 4) | (reg_ids == 5))),
+        ("Steady", ((reg_flags & 14) == 0) if has_rflags else ((reg_ids != 4) & (reg_ids != 5))),
+        ("HighLoad", ((reg_flags & 1) != 0) if has_rflags else (reg_ids == 3)),
+        ("IsoWake", ((reg_flags & 2) != 0) if has_rflags else iso_eval),
+        ("HiddenWake", ((reg_flags & 4) != 0) if has_rflags else np.zeros_like(oob_mask)),
+        ("FeedWake", ((reg_flags & 8) != 0) if has_rflags else np.zeros_like(oob_mask)),
     ):
         m_cnt = int(np.sum(rmask))
         o_cnt = int(np.sum(oob_mask & rmask))

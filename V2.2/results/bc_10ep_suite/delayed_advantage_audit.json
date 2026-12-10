@@ -1,0 +1,54 @@
+{
+  "v_cv_r2": 0.20876632915718485,
+  "baseline_train8": {
+    "effective_n": 11519.999999999998,
+    "oob_now_share_pct": 29.357638888888886,
+    "oob_now_retention_pct": 99.99999999999997,
+    "role_shares_pct": {
+      "Role0_SkilledManual": 34.99999999999999,
+      "Role1_MediumStaticFF": 39.99999999999999,
+      "Role2_GoodSpatialFF": 24.999999999999996
+    },
+    "regime_shares_pct": {
+      "R1": 64.34027777777777,
+      "R2": 9.791666666666664,
+      "R3": 11.493055555555554,
+      "R4a": 9.157986111111109,
+      "R4b": 5.217013888888888
+    }
+  },
+  "E6_top35_adv_posthoc": {
+    "effective_n": 4031.999999999999,
+    "oob_now_share_pct": 25.570436507936503,
+    "oob_now_retention_pct": 30.484920165582487,
+    "role_shares_pct": {
+      "Role0_SkilledManual": 34.59821428571428,
+      "Role1_MediumStaticFF": 36.631944444444436,
+      "Role2_GoodSpatialFF": 28.769841269841262
+    },
+    "regime_shares_pct": {
+      "R1": 60.04464285714285,
+      "R2": 10.317460317460315,
+      "R3": 15.50099206349206,
+      "R4a": 9.82142857142857,
+      "R4b": 4.31547619047619
+    }
+  },
+  "E7_awbc_weighted_posthoc": {
+    "effective_n": 5662.719969871387,
+    "oob_now_share_pct": 29.466516984222785,
+    "oob_now_retention_pct": null,
+    "role_shares_pct": {
+      "Role0_SkilledManual": 36.04852575185484,
+      "Role1_MediumStaticFF": 36.415535689466545,
+      "Role2_GoodSpatialFF": 27.535938558678605
+    },
+    "regime_shares_pct": {
+      "R1": 57.92281885189203,
+      "R2": 10.177538516432971,
+      "R3": 16.272364409122346,
+      "R4a": 11.046863612396415,
+      "R4b": 4.5804146101562395
+    }
+  }
+}

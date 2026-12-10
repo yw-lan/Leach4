@@ -1,0 +1,451 @@
+{
+  "seed": 40019,
+  "regime_hours_120h": {
+    "R1": 58.7,
+    "R2": 12.2,
+    "R3": 15.63,
+    "R4a": 21.38,
+    "R4b": 12.08
+  },
+  "crn_alignment": {
+    "reference": "PoorStepLag_5m",
+    "t4_handover_max_abs_err": {
+      "MediumStaticFF_5m": {
+        "plant_state_24d": 0.0,
+        "obs_window_160d": 0.0,
+        "fa2d_cmd0": 0.0
+      },
+      "GoodSpatialFF_5m": {
+        "plant_state_24d": 0.0,
+        "obs_window_160d": 0.0,
+        "fa2d_cmd0": 0.0
+      },
+      "OracleFFPID_5m": {
+        "plant_state_24d": 0.0,
+        "obs_window_160d": 0.0,
+        "fa2d_cmd0": 0.0
+      }
+    },
+    "exogenous_7200m_max_abs_err": {
+      "MediumStaticFF_5m": {
+        "m1_true_th": 0.0,
+        "m2_true_th": 0.0,
+        "m3_true_th": 0.0,
+        "fsup_true_m3h": 0.0,
+        "fmix_true_m3h": 0.0,
+        "cf_true_gl": 0.0,
+        "beta_sol_true": 0.0,
+        "csup_true_gl": 0.0,
+        "cmix_true_gl": 0.0,
+        "temp_true_c": 0.0,
+        "f_unmeas_true_m3h": 0.0,
+        "regime_id": 0.0
+      },
+      "GoodSpatialFF_5m": {
+        "m1_true_th": 0.0,
+        "m2_true_th": 0.0,
+        "m3_true_th": 0.0,
+        "fsup_true_m3h": 0.0,
+        "fmix_true_m3h": 0.0,
+        "cf_true_gl": 0.0,
+        "beta_sol_true": 0.0,
+        "csup_true_gl": 0.0,
+        "cmix_true_gl": 0.0,
+        "temp_true_c": 0.0,
+        "f_unmeas_true_m3h": 0.0,
+        "regime_id": 0.0
+      },
+      "OracleFFPID_5m": {
+        "m1_true_th": 0.0,
+        "m2_true_th": 0.0,
+        "m3_true_th": 0.0,
+        "fsup_true_m3h": 0.0,
+        "fmix_true_m3h": 0.0,
+        "cf_true_gl": 0.0,
+        "beta_sol_true": 0.0,
+        "csup_true_gl": 0.0,
+        "cmix_true_gl": 0.0,
+        "temp_true_c": 0.0,
+        "f_unmeas_true_m3h": 0.0,
+        "regime_id": 0.0
+      }
+    },
+    "all_exact_zero": true
+  },
+  "zoom_events": [
+    {
+      "kind": "R4a",
+      "title": "事件 A: R4a 等总量跨槽切槽 (99.5–105.5h)",
+      "t0": 97.53333333333333,
+      "t1": 108.0,
+      "ev0": 99.53333333333333,
+      "ev1": 105.5,
+      "action_mode": "fa2"
+    },
+    {
+      "kind": "R4b",
+      "title": "事件 B: R4b 混合液停泵冲击 (92.0–94.4h)",
+      "t0": 90.01666666666667,
+      "t1": 97.38333333333334,
+      "ev0": 92.01666666666667,
+      "ev1": 94.38333333333334,
+      "action_mode": "fa_tot"
+    },
+    {
+      "kind": "Cf_switch",
+      "title": "事件 C: 隐变量 Cf 换批跃变 (195→156 g/L @ 34.7h)",
+      "t0": 32.68333333333334,
+      "t1": 43.516666666666666,
+      "ev0": 34.68333333333334,
+      "ev1": 35.516666666666666,
+      "action_mode": "fa_tot"
+    }
+  ],
+  "methods": {
+    "PoorStepLag_5m": {
+      "kpis": {
+        "OOB_pct": 47.041666666666664,
+        "IBR_30_35_pct": 52.95833333333333,
+        "IBR_315_335_pct": 25.916666666666664,
+        "OAR_below30_pct": 20.375,
+        "OAR_below285_pct": 8.5,
+        "UAR_above35_pct": 26.666666666666668,
+        "OOB_meas_pct": 46.736111111111114,
+        "IsoShift_OOB_pct": 60.178204249485944,
+        "R1_min": 3522.0,
+        "R1_oob_min": 1433.0,
+        "R1_OOB_pct": 40.68710959681999,
+        "R2_min": 732.0,
+        "R2_oob_min": 346.0,
+        "R2_OOB_pct": 47.26775956284153,
+        "R3_min": 938.0,
+        "R3_oob_min": 350.0,
+        "R3_OOB_pct": 37.3134328358209,
+        "R4a_min": 1283.0,
+        "R4a_oob_min": 783.0,
+        "R4a_OOB_pct": 61.02883865939205,
+        "R4b_min": 725.0,
+        "R4b_oob_min": 475.0,
+        "R4b_OOB_pct": 65.51724137931035,
+        "R4_min": 2008.0,
+        "R4_oob_min": 1258.0,
+        "R4_OOB_pct": 62.64940239043825,
+        "RMSE_325": 0.2916833184494481,
+        "Mean_step_dFa_cmd": 0.24097220765219796,
+        "Mean_Fa_cmd_m3h": 136.25424092080857,
+        "Mean_Fa_true_m3h": 136.24350907001042,
+        "Fa1_Share_mean": 0.7241990730461431,
+        "Fa2_Zero_pct": 0.0,
+        "Sat_pct": 0.0,
+        "Fa1_Sat_pct": 0.0,
+        "Fa2_HighSat_pct": 0.0,
+        "Init_pH3_true": 3.3321753089910557,
+        "Sludge1_pct": 0.0,
+        "Max_Sludge1_gl": 1.8979810677917834,
+        "Unleached_ZnO3_gl": 2.9770438681354303,
+        "Mean_Fe3_gl": 1.8141537033781399,
+        "P95_Fe3_gl": 2.241816513679404,
+        "Mean_ZnEff_pct": 94.04591226372915,
+        "Obs_Return": 246.3971877111671,
+        "Avg_Step_Return": 0.17110915813275493
+      },
+      "per_regime": {
+        "R1": {
+          "hours": 58.7,
+          "oob_pct": 40.68710959681999,
+          "oar_pct": 20.414537194775694,
+          "uar_pct": 20.272572402044293,
+          "rmse_325": 0.2943170278627789
+        },
+        "R2": {
+          "hours": 12.2,
+          "oob_pct": 47.26775956284153,
+          "oar_pct": 40.30054644808743,
+          "uar_pct": 6.967213114754098,
+          "rmse_325": 0.2725310373355786
+        },
+        "R3": {
+          "hours": 15.633333333333333,
+          "oob_pct": 37.3134328358209,
+          "oar_pct": 0.0,
+          "uar_pct": 37.3134328358209,
+          "rmse_325": 0.2476121195727101
+        },
+        "R4a": {
+          "hours": 21.383333333333333,
+          "oob_pct": 61.02883865939205,
+          "oar_pct": 24.70771628994544,
+          "uar_pct": 36.321122369446606,
+          "rmse_325": 0.30813973465552214
+        },
+        "R4b": {
+          "hours": 12.083333333333334,
+          "oob_pct": 65.51724137931035,
+          "oar_pct": 18.758620689655174,
+          "uar_pct": 46.758620689655174,
+          "rmse_325": 0.3190202362042973
+        }
+      }
+    },
+    "MediumStaticFF_5m": {
+      "kpis": {
+        "OOB_pct": 35.70833333333333,
+        "IBR_30_35_pct": 64.29166666666667,
+        "IBR_315_335_pct": 27.97222222222222,
+        "OAR_below30_pct": 11.805555555555555,
+        "OAR_below285_pct": 3.791666666666667,
+        "UAR_above35_pct": 23.90277777777778,
+        "OOB_meas_pct": 35.94444444444444,
+        "IsoShift_OOB_pct": 52.50171350239891,
+        "R1_min": 3522.0,
+        "R1_oob_min": 1257.0,
+        "R1_OOB_pct": 35.689948892674614,
+        "R2_min": 732.0,
+        "R2_oob_min": 39.0,
+        "R2_OOB_pct": 5.327868852459017,
+        "R3_min": 938.0,
+        "R3_oob_min": 58.0,
+        "R3_OOB_pct": 6.183368869936034,
+        "R4a_min": 1283.0,
+        "R4a_oob_min": 635.0,
+        "R4a_OOB_pct": 49.4933749025721,
+        "R4b_min": 725.0,
+        "R4b_oob_min": 582.0,
+        "R4b_OOB_pct": 80.27586206896552,
+        "R4_min": 2008.0,
+        "R4_oob_min": 1217.0,
+        "R4_OOB_pct": 60.60756972111554,
+        "RMSE_325": 0.23995300134512512,
+        "Mean_step_dFa_cmd": 0.6272825002670288,
+        "Mean_Fa_cmd_m3h": 137.4311083290312,
+        "Mean_Fa_true_m3h": 137.41899753637978,
+        "Fa1_Share_mean": 0.7296154685712677,
+        "Fa2_Zero_pct": 3.791666666666667,
+        "Sat_pct": 0.0,
+        "Fa1_Sat_pct": 0.0,
+        "Fa2_HighSat_pct": 0.0,
+        "Init_pH3_true": 3.3321753089910557,
+        "Sludge1_pct": 0.0,
+        "Max_Sludge1_gl": 1.5539221200108744,
+        "Unleached_ZnO3_gl": 2.743250407471021,
+        "Mean_Fe3_gl": 1.829189603051693,
+        "P95_Fe3_gl": 2.2409709189456586,
+        "Mean_ZnEff_pct": 94.51349918505795,
+        "Obs_Return": 467.65133744937253,
+        "Avg_Step_Return": 0.32475787322873095
+      },
+      "per_regime": {
+        "R1": {
+          "hours": 58.7,
+          "oob_pct": 35.689948892674614,
+          "oar_pct": 11.41396933560477,
+          "uar_pct": 24.275979557069846,
+          "rmse_325": 0.25282432359756013
+        },
+        "R2": {
+          "hours": 12.2,
+          "oob_pct": 5.327868852459016,
+          "oar_pct": 0.0,
+          "uar_pct": 5.327868852459016,
+          "rmse_325": 0.15128632326348648
+        },
+        "R3": {
+          "hours": 15.633333333333333,
+          "oob_pct": 6.183368869936034,
+          "oar_pct": 0.0,
+          "uar_pct": 6.183368869936034,
+          "rmse_325": 0.16391945363473587
+        },
+        "R4a": {
+          "hours": 21.383333333333333,
+          "oob_pct": 49.49337490257209,
+          "oar_pct": 19.485580670303975,
+          "uar_pct": 30.00779423226812,
+          "rmse_325": 0.24828381949748535
+        },
+        "R4b": {
+          "hours": 12.083333333333334,
+          "oob_pct": 80.27586206896552,
+          "oar_pct": 27.310344827586206,
+          "uar_pct": 52.96551724137931,
+          "rmse_325": 0.3071181975176636
+        }
+      }
+    },
+    "GoodSpatialFF_5m": {
+      "kpis": {
+        "OOB_pct": 15.847222222222221,
+        "IBR_30_35_pct": 84.15277777777777,
+        "IBR_315_335_pct": 46.18055555555556,
+        "OAR_below30_pct": 4.819444444444445,
+        "OAR_below285_pct": 0.9027777777777777,
+        "UAR_above35_pct": 11.027777777777779,
+        "OOB_meas_pct": 15.736111111111112,
+        "IsoShift_OOB_pct": 32.41946538725154,
+        "R1_min": 3522.0,
+        "R1_oob_min": 354.0,
+        "R1_OOB_pct": 10.051107325383304,
+        "R2_min": 732.0,
+        "R2_oob_min": 72.0,
+        "R2_OOB_pct": 9.836065573770492,
+        "R3_min": 938.0,
+        "R3_oob_min": 0.0,
+        "R3_OOB_pct": 0.0,
+        "R4a_min": 1283.0,
+        "R4a_oob_min": 370.0,
+        "R4a_OOB_pct": 28.838659392049884,
+        "R4b_min": 725.0,
+        "R4b_oob_min": 345.0,
+        "R4b_OOB_pct": 47.58620689655172,
+        "R4_min": 2008.0,
+        "R4_oob_min": 715.0,
+        "R4_OOB_pct": 35.60756972111554,
+        "RMSE_325": 0.17600529785272032,
+        "Mean_step_dFa_cmd": 2.6063462482558357,
+        "Mean_Fa_cmd_m3h": 138.16359405120213,
+        "Mean_Fa_true_m3h": 138.16565402060272,
+        "Fa1_Share_mean": 0.7148145527488653,
+        "Fa2_Zero_pct": 6.138888888888889,
+        "Sat_pct": 0.0,
+        "Fa1_Sat_pct": 0.0,
+        "Fa2_HighSat_pct": 0.0,
+        "Init_pH3_true": 3.3321753089910557,
+        "Sludge1_pct": 0.0,
+        "Max_Sludge1_gl": 1.6742791551272098,
+        "Unleached_ZnO3_gl": 2.547468408666789,
+        "Mean_Fe3_gl": 1.834774301153054,
+        "P95_Fe3_gl": 2.274613950405284,
+        "Mean_ZnEff_pct": 94.90506318266642,
+        "Obs_Return": 845.8061194895948,
+        "Avg_Step_Return": 0.5873653607566631
+      },
+      "per_regime": {
+        "R1": {
+          "hours": 58.7,
+          "oob_pct": 10.051107325383304,
+          "oar_pct": 6.587166382737081,
+          "uar_pct": 3.4639409426462238,
+          "rmse_325": 0.17458511584783887
+        },
+        "R2": {
+          "hours": 12.2,
+          "oob_pct": 9.836065573770492,
+          "oar_pct": 0.0,
+          "uar_pct": 9.836065573770492,
+          "rmse_325": 0.13346579166650877
+        },
+        "R3": {
+          "hours": 15.633333333333333,
+          "oob_pct": 0.0,
+          "oar_pct": 0.0,
+          "uar_pct": 0.0,
+          "rmse_325": 0.09729548316778272
+        },
+        "R4a": {
+          "hours": 21.383333333333333,
+          "oob_pct": 28.83865939204988,
+          "oar_pct": 0.0,
+          "uar_pct": 28.83865939204988,
+          "rmse_325": 0.20637078225090016
+        },
+        "R4b": {
+          "hours": 12.083333333333334,
+          "oob_pct": 47.58620689655172,
+          "oar_pct": 15.862068965517242,
+          "uar_pct": 31.724137931034484,
+          "rmse_325": 0.23231947246467688
+        }
+      }
+    },
+    "OracleFFPID_5m": {
+      "kpis": {
+        "OOB_pct": 0.0,
+        "IBR_30_35_pct": 100.0,
+        "IBR_315_335_pct": 95.20833333333333,
+        "OAR_below30_pct": 0.0,
+        "OAR_below285_pct": 0.0,
+        "UAR_above35_pct": 0.0,
+        "OOB_meas_pct": 0.0,
+        "IsoShift_OOB_pct": 0.0,
+        "R1_min": 3522.0,
+        "R1_oob_min": 0.0,
+        "R1_OOB_pct": 0.0,
+        "R2_min": 732.0,
+        "R2_oob_min": 0.0,
+        "R2_OOB_pct": 0.0,
+        "R3_min": 938.0,
+        "R3_oob_min": 0.0,
+        "R3_OOB_pct": 0.0,
+        "R4a_min": 1283.0,
+        "R4a_oob_min": 0.0,
+        "R4a_OOB_pct": 0.0,
+        "R4b_min": 725.0,
+        "R4b_oob_min": 0.0,
+        "R4b_OOB_pct": 0.0,
+        "R4_min": 2008.0,
+        "R4_oob_min": 0.0,
+        "R4_OOB_pct": 0.0,
+        "RMSE_325": 0.04333381108266754,
+        "Mean_step_dFa_cmd": 2.0067393329408434,
+        "Mean_Fa_cmd_m3h": 139.48760745558474,
+        "Mean_Fa_true_m3h": 139.47021343224836,
+        "Fa1_Share_mean": 0.69933958975041,
+        "Fa2_Zero_pct": 0.375,
+        "Sat_pct": 0.2777777777777778,
+        "Fa1_Sat_pct": 0.0,
+        "Fa2_HighSat_pct": 0.2777777777777778,
+        "Init_pH3_true": 3.3321753089910557,
+        "Sludge1_pct": 0.0,
+        "Max_Sludge1_gl": 0.948346552333875,
+        "Unleached_ZnO3_gl": 2.2508079812559143,
+        "Mean_Fe3_gl": 1.8380335257005649,
+        "P95_Fe3_gl": 2.215112445587453,
+        "Mean_ZnEff_pct": 95.49838403748818,
+        "Obs_Return": 1388.4490009435444,
+        "Avg_Step_Return": 0.9642006950996836
+      },
+      "per_regime": {
+        "R1": {
+          "hours": 58.7,
+          "oob_pct": 0.0,
+          "oar_pct": 0.0,
+          "uar_pct": 0.0,
+          "rmse_325": 0.047794161058274526
+        },
+        "R2": {
+          "hours": 12.2,
+          "oob_pct": 0.0,
+          "oar_pct": 0.0,
+          "uar_pct": 0.0,
+          "rmse_325": 0.026985884996499333
+        },
+        "R3": {
+          "hours": 15.633333333333333,
+          "oob_pct": 0.0,
+          "oar_pct": 0.0,
+          "uar_pct": 0.0,
+          "rmse_325": 0.020979728393269424
+        },
+        "R4a": {
+          "hours": 21.383333333333333,
+          "oob_pct": 0.0,
+          "oar_pct": 0.0,
+          "uar_pct": 0.0,
+          "rmse_325": 0.03490561403977659
+        },
+        "R4b": {
+          "hours": 12.083333333333334,
+          "oob_pct": 0.0,
+          "oar_pct": 0.0,
+          "uar_pct": 0.0,
+          "rmse_325": 0.0639603099721516
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "overview_png": "E:\\postgraduate\\Experiment\\PC_Gym\\zhuye_leach_v2\\V2.2\\figs\\v2_2_3roles_crn_seed40019\\fig_crn_seed40019_120h_overview.png",
+    "zoom_png": "E:\\postgraduate\\Experiment\\PC_Gym\\zhuye_leach_v2\\V2.2\\figs\\v2_2_3roles_crn_seed40019\\fig_crn_seed40019_key_events_zoom.png",
+    "metrics_csv": "E:\\postgraduate\\Experiment\\PC_Gym\\zhuye_leach_v2\\V2.2\\figs\\v2_2_3roles_crn_seed40019\\crn_seed40019_metrics.csv"
+  }
+}

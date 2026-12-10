@@ -535,14 +535,25 @@ class FeedforwardPIDController:
             self._fsup_aligned += a_path1 * (fsup_m - self._fsup_aligned)
             self._fmix_aligned += a_path1 * (fmix_m - self._fmix_aligned)
 
-            a_m2 = 1.0 - math.exp(-1.0 / 4.0)
-            m2_new_s = self._m2_smooth + a_m2 * (m2_m - self._m2_smooth)
-            dm2_dt = m2_new_s - self._m2_smooth
-            self._m2_smooth = m2_new_s
-            self._m2_lead = m2_new_s + 14.0 * dm2_dt
-            if cur.shape[0] >= 8:
-                a_m3 = 1.0 - math.exp(-1.0 / 4.0)
-                self._m3_smooth += a_m3 * (m3_m - self._m3_smooth)
+            if is_v22:
+                # V2.2: Jointly smooth M2 & M3 so R4a iso-total cross-tank shifts (dM2 ~ -dM3) cancel cleanly
+                # in total-acid feedforward instead of injecting +/-40 m3/h artificial derivative needle spikes.
+                a_m23 = 1.0 - math.exp(-1.0 / 6.0)
+                m2_new_s = self._m2_smooth + a_m23 * (m2_m - self._m2_smooth)
+                m3_new_s = self._m3_smooth + a_m23 * (m3_m - self._m3_smooth)
+                dm23_dt = (m2_new_s - self._m2_smooth) + 0.81 * (m3_new_s - self._m3_smooth)
+                self._m2_smooth = m2_new_s
+                self._m3_smooth = m3_new_s
+                self._m2_lead = m2_new_s + float(np.clip(3.5 * dm23_dt, -1.6, 1.6))
+            else:
+                a_m2 = 1.0 - math.exp(-1.0 / 4.0)
+                m2_new_s = self._m2_smooth + a_m2 * (m2_m - self._m2_smooth)
+                dm2_dt = m2_new_s - self._m2_smooth
+                self._m2_smooth = m2_new_s
+                self._m2_lead = m2_new_s + 14.0 * dm2_dt
+                if cur.shape[0] >= 8:
+                    a_m3 = 1.0 - math.exp(-1.0 / 4.0)
+                    self._m3_smooth += a_m3 * (m3_m - self._m3_smooth)
 
         split_now = fa1_m / max(fa1_m + fa2_m, 1.0)
         self._split_ema = 0.90 * self._split_ema + 0.10 * split_now
@@ -857,12 +868,12 @@ class DualValveSplitter:
         self.fast_route_fa2 = float(fast_route_fa2)
         self.tau_relax_min = max(5.0, float(tau_relax_min))
         self.shutoff_low_m3h = (
-            18.5
+            20.2
             if (getattr(cfg.disturbance, "enable_v22_regime_week", False) and abs(float(shutoff_low_m3h) - 13.5) < 1e-6)
             else float(shutoff_low_m3h)
         )
         self.reopen_high_m3h = (
-            23.0
+            24.5
             if (getattr(cfg.disturbance, "enable_v22_regime_week", False) and abs(float(reopen_high_m3h) - 17.5) < 1e-6)
             else float(reopen_high_m3h)
         )
@@ -880,6 +891,8 @@ class DualValveSplitter:
         self._prev_fa_tot: float | None = None
         self._prev_fa1 = cfg.plant.alpha_acid_nom * cfg.plant.fa_nom_m3h
         self._prev_fa2 = (1.0 - cfg.plant.alpha_acid_nom) * cfg.plant.fa_nom_m3h
+        self._f2_gate_ema = self._prev_fa2
+        self._fa2_shut_dwell = 0
 
     def reset(self, *, seed: int = 0) -> None:
         self.rng = np.random.default_rng(int(seed))
@@ -889,6 +902,8 @@ class DualValveSplitter:
         self._b_smooth = 0.0
         self._fa2_is_shut = False
         self._prev_fa_tot = None
+        self._f2_gate_ema = (1.0 - self.cfg.plant.alpha_acid_nom) * self.cfg.plant.fa_nom_m3h
+        self._fa2_shut_dwell = 0
 
     def observe_minute(self, obs_1min: dict[str, np.ndarray]) -> None:
         cur = obs_1min["history"][-1]
@@ -932,6 +947,8 @@ class DualValveSplitter:
         self._fa2_is_shut = float(fa2_0) < max(0.5, self.cfg.instrument.fa2_zero_seat_m3h)
         b_now = self._steady_bias() + float(b_ext0)
         fa2_ss = 0.5 * (tot0 - b_now)
+        self._f2_gate_ema = float(fa2_ss)
+        self._fa2_shut_dwell = 0
         self._offset2_fast = float(np.clip(float(fa2_0) - fa2_ss, -45.0, 45.0))
 
     def handover_to_crew(
@@ -1005,7 +1022,37 @@ class DualValveSplitter:
             f2 -= need
 
         # Stateful low-flow hysteresis shutoff on 2# valve (never bypassed by external exploration!)
-        if self._fa2_is_shut:
+        if is_v22:
+            # Gate shutoff/reopen on smoothed steady-state Fa2 demand (with 10-min dwell confirmation)
+            # so brief transient dips do not falsely slam Fa2 to 0 while sustained R2 low-load cleanly zero-seats.
+            f2_ss_now = 0.5 * (tot - self._steady_bias())
+            a_gate = 1.0 - math.exp(-dt_f / 7.0)
+            self._f2_gate_ema += a_gate * (f2_ss_now - self._f2_gate_ema)
+            dwell_req = 2 if dt_f >= 4.0 else 10
+            if self._fa2_is_shut:
+                if (self._f2_gate_ema >= self.reopen_high_m3h) or (f2 >= self.reopen_high_m3h + 8.0):
+                    self._fa2_shut_dwell += 1
+                else:
+                    self._fa2_shut_dwell = 0
+                if self._fa2_shut_dwell >= dwell_req:
+                    self._fa2_is_shut = False
+                    self._fa2_shut_dwell = 0
+                else:
+                    f1 += f2
+                    f2 = 0.0
+                    self._offset2_fast = max(self._offset2_fast, -max(0.0, 0.5 * (tot - b_t)))
+            else:
+                if (self._f2_gate_ema < self.shutoff_low_m3h) or (f2 < 2.0):
+                    self._fa2_shut_dwell += 1
+                else:
+                    self._fa2_shut_dwell = 0
+                if (self._fa2_shut_dwell >= dwell_req) or (f2 < self.cfg.instrument.fa2_zero_seat_m3h):
+                    self._fa2_is_shut = True
+                    self._fa2_shut_dwell = 0
+                    f1 += f2
+                    f2 = 0.0
+                    self._offset2_fast = max(self._offset2_fast, -max(0.0, 0.5 * (tot - b_t)))
+        elif self._fa2_is_shut:
             if f2 >= self.reopen_high_m3h:
                 self._fa2_is_shut = False
             else:
@@ -1691,6 +1738,308 @@ class PoorStepLag2DController:
         return self.decide(obs, dt_min=1)
 
 
+class SkilledManualEventFF2DController:
+    """Skilled event-triggered manual operator (15-25m check, +/-0.18 deadzone, immediate |dM_tot|>=3.8 t/h FF).
+
+    Key differences from `PoorStepLag2DController`:
+      1. Tighter in-band comfort deadzone `target_ph +/- 0.18` (`[3.07, 3.43]` vs `[2.94, 3.56]`);
+      2. Faster routine inspection interval `15-25 min` (vs `40-56 min`) with shorter post-step wait `45-65 min`;
+      3. Event-triggered immediate feedforward: whenever smoothed total calcine shifts by `|dM_tot| >= 3.8 t/h`
+         relative to the last action anchor, immediately applies accurate nominal stoichiometric feedforward
+         (`ff_scale = 1.0`, `M1 + M2 + 0.81*M3`, plus partial liquid attention) WITHOUT waiting for the next check;
+      4. Tighter crew split bias (`crew_bias_m3h = 54.0`, mild `k_m3_bias = -1.2`, `fast_route_fa2 = 0.60`),
+         more accurate stoichiometric feedforward, and larger decisive valve step sizes (`base=9.0`, `gain=36.0`,
+         feedback clip `+/-32 m3/h`, event FF clip `+/-36 m3/h`).
+    """
+
+    def __init__(
+        self,
+        cfg: LeachBenchmarkConfig,
+        *,
+        crew_bias_m3h: float = 54.0,
+        k_m3_bias: float = -1.2,
+        deadband_half_ph: float = 0.18,
+        check_interval_range_min: tuple[int, int] = (15, 25),
+        wait_after_step_range_min: tuple[int, int] = (45, 65),
+        m_tot_event_thr_th: float = 3.8,
+        ff_scale: float = 1.00,
+        liq_ff_attention: float = 0.60,
+        quant_step_m3h: float = 5.0,
+        base_step_m3h: float = 9.0,
+        step_gain_m3h_per_ph: float = 36.0,
+        max_fb_step_m3h: float = 32.0,
+        max_ff_step_m3h: float = 36.0,
+    ):
+        self.cfg = cfg
+        tgt = float(cfg.controller.target_ph)
+        self.deadband_low = tgt - float(deadband_half_ph)
+        self.deadband_high = tgt + float(deadband_half_ph)
+        self.check_interval_range_min = (int(check_interval_range_min[0]), int(check_interval_range_min[1]))
+        self.wait_after_step_range_min = (int(wait_after_step_range_min[0]), int(wait_after_step_range_min[1]))
+        self.m_tot_event_thr_th = float(m_tot_event_thr_th)
+        self.ff_scale = float(ff_scale)
+        self.liq_ff_attention = float(liq_ff_attention)
+        self.quant_step_m3h = float(quant_step_m3h)
+        self.base_step_m3h = float(base_step_m3h)
+        self.step_gain_m3h_per_ph = float(step_gain_m3h_per_ph)
+        self.max_fb_step_m3h = float(max_fb_step_m3h)
+        self.max_ff_step_m3h = float(max_ff_step_m3h)
+        self.gamma_m, self.k_sup, self.k_mix = _nominal_ff_coefficients(cfg)
+
+        self.splitter = DualValveSplitter(
+            cfg,
+            crew_bias_m3h=float(crew_bias_m3h),
+            k_m3_bias=float(k_m3_bias),
+            fast_route_fa2=0.60,
+            tau_relax_min=42.0,
+            slow_drift_sigma_m3h=0.0,
+        )
+        self.rng = np.random.default_rng(0)
+        self._held_fa2d = np.array(
+            [
+                cfg.plant.alpha_acid_nom * cfg.plant.fa_nom_m3h,
+                (1.0 - cfg.plant.alpha_acid_nom) * cfg.plant.fa_nom_m3h,
+            ],
+            dtype=np.float32,
+        )
+        self._flows_init = False
+        self._m1_f = 22.5
+        self._m2_f = 18.5
+        self._m3_f = 0.0
+        self._fsup_f = cfg.plant.fsup_nom_m3h
+        self._fmix_f = cfg.plant.fmix_nom_m3h
+        self._m1_anc = self._m1_f
+        self._m2_anc = self._m2_f
+        self._m3_anc = self._m3_f
+        self._fsup_anc = self._fsup_f
+        self._fmix_anc = self._fmix_f
+
+        self._minutes_until_check = 20
+        self._elapsed_since_check = 0
+        self._wait_after_step_min = 0
+        self._last_step_dir = 0
+        self.last_locked = True
+        self.last_interlocked = False
+        self.last_action_reason = "hold"
+        self.event_ff_count = 0
+        self.periodic_fb_count = 0
+
+    def reset(self, *, seed: int = 0) -> None:
+        self.rng = np.random.default_rng(int(seed))
+        self.splitter.reset(seed=int(seed) + 7919)
+        pc = self.cfg.plant
+        self._held_fa2d = np.array(
+            [pc.alpha_acid_nom * pc.fa_nom_m3h, (1.0 - pc.alpha_acid_nom) * pc.fa_nom_m3h],
+            dtype=np.float32,
+        )
+        self._flows_init = False
+        lo_i, hi_i = self.check_interval_range_min
+        self._minutes_until_check = int(self.rng.integers(lo_i, hi_i + 1))
+        self._elapsed_since_check = 0
+        self._wait_after_step_min = 0
+        self._last_step_dir = 0
+        self.last_locked = True
+        self.last_interlocked = False
+        self.last_action_reason = "hold"
+        self.event_ff_count = 0
+        self.periodic_fb_count = 0
+
+    def _sync_anchors(self) -> None:
+        self._m1_anc = self._m1_f
+        self._m2_anc = self._m2_f
+        self._m3_anc = self._m3_f
+        self._fsup_anc = self._fsup_f
+        self._fmix_anc = self._fmix_f
+
+    def observe_minute(self, obs_1min: dict[str, np.ndarray]) -> None:
+        self.splitter.observe_minute(obs_1min)
+        cur = obs_1min["history"][-1]
+        if cur.shape[0] >= 8:
+            m1, m2, m3, fsup, fmix = float(cur[3]), float(cur[4]), float(cur[5]), float(cur[6]), float(cur[7])
+        else:
+            m1, m2, m3, fsup, fmix = float(cur[3]), float(cur[4]), 0.0, float(cur[5]), float(cur[6])
+        if not self._flows_init:
+            self._m1_f, self._m2_f, self._m3_f = m1, m2, m3
+            self._fsup_f, self._fmix_f = fsup, fmix
+            self._sync_anchors()
+            self._flows_init = True
+        else:
+            # Fast 3-min EMA rejects belt-scale white noise while detecting ore shifts within minutes
+            a_f = 1.0 - math.exp(-1.0 / 3.0)
+            self._m1_f += a_f * (m1 - self._m1_f)
+            self._m2_f += a_f * (m2 - self._m2_f)
+            self._m3_f += a_f * (m3 - self._m3_f)
+            self._fsup_f += a_f * (fsup - self._fsup_f)
+            self._fmix_f += a_f * (fmix - self._fmix_f)
+
+    def bumpless_init(
+        self,
+        fa_cmd0: float | Sequence[float] | np.ndarray,
+        obs_1min: dict[str, np.ndarray],
+        warmup_obs_1min_seq: Sequence[dict[str, np.ndarray]] | None = None,
+        dt_min_ref: int = 5,
+    ) -> None:
+        del dt_min_ref
+        if warmup_obs_1min_seq is not None:
+            for o in warmup_obs_1min_seq:
+                self.observe_minute(o)
+        else:
+            self.observe_minute(obs_1min)
+        self._sync_anchors()
+
+        arr = np.asarray(fa_cmd0, dtype=np.float64).reshape(-1)
+        pc = self.cfg.plant
+        if arr.size >= 2:
+            f1_0, f2_0 = float(arr[0]), float(arr[1])
+        else:
+            tot0 = float(arr[0])
+            f1_0 = pc.alpha_acid_nom * tot0
+            f2_0 = tot0 - f1_0
+        self._held_fa2d = np.array([f1_0, f2_0], dtype=np.float32)
+        self.splitter.bumpless_init(f1_0, f2_0, obs_1min)
+        self._elapsed_since_check = 0
+        self._wait_after_step_min = 0
+        self._last_step_dir = 0
+        lo_i, hi_i = self.check_interval_range_min
+        self._minutes_until_check = int(self.rng.integers(lo_i, hi_i + 1))
+        self.last_locked = True
+        self.last_interlocked = False
+        self.last_action_reason = "hold"
+
+    def decide(self, obs_1min: dict[str, np.ndarray], dt_min: int = 5) -> np.ndarray:
+        if not self._flows_init:
+            self.observe_minute(obs_1min)
+        hist = obs_1min["history"]
+        ph3 = float(hist[-1, 0])
+        ph_prev = float(np.mean(hist[-12:-6, 0])) if hist.shape[0] >= 12 else float(hist[0, 0])
+        dph_dt = (ph3 - ph_prev) / 7.5
+        step_m = int(max(1, dt_min))
+        self._elapsed_since_check += step_m
+        self._minutes_until_check -= step_m
+        if self._wait_after_step_min > 0:
+            self._wait_after_step_min = max(0, self._wait_after_step_min - step_m)
+        self.last_interlocked = False
+
+        pc = self.cfg.plant
+        tot_prev = float(self._held_fa2d.sum())
+        lo_i, hi_i = self.check_interval_range_min
+
+        # ------------------------------------------------------------------
+        # 1) EVENT-TRIGGERED IMMEDIATE RESPONSE on total-ore shift |dM_tot| >= 3.8 t/h
+        #    (bypasses periodic inspection timer & feedback cooldown!)
+        # ------------------------------------------------------------------
+        dm_tot = (self._m1_f + self._m2_f + self._m3_f) - (self._m1_anc + self._m2_anc + self._m3_anc)
+        if abs(dm_tot) >= self.m_tot_event_thr_th:
+            dm_eff = (
+                (self._m1_f - self._m1_anc)
+                + (self._m2_f - self._m2_anc)
+                + 0.81 * (self._m3_f - self._m3_anc)
+            )
+            dfsup = self._fsup_f - self._fsup_anc
+            dfmix = self._fmix_f - self._fmix_anc
+            raw_ff = (
+                self.ff_scale * self.gamma_m * dm_eff
+                - self.liq_ff_attention * (self.k_sup * dfsup + self.k_mix * dfmix)
+            )
+            # Round to crisp 1.0 m3/h operator DCS entry (decisive large step up to +/-max_ff_step_m3h)
+            step_ff = float(np.clip(round(raw_ff), -self.max_ff_step_m3h, self.max_ff_step_m3h))
+            new_tot = float(np.clip(tot_prev + step_ff, pc.fa_min_m3h, pc.fa_max_m3h))
+            f1, f2 = self.splitter.split(new_tot, dt_min=step_m, b_ext=0.0)
+            self._held_fa2d = np.array([f1, f2], dtype=np.float32)
+            self._sync_anchors()
+            self._elapsed_since_check = 0
+            self._minutes_until_check = int(self.rng.integers(lo_i, hi_i + 1))
+            self.last_locked = False
+            self.last_action_reason = "event_m_tot_ff"
+            self.event_ff_count += 1
+            return self._held_fa2d.copy()
+
+        # ------------------------------------------------------------------
+        # 2) In-band comfort deadzone [3.07, 3.43] (target_ph +/- 0.18): hold valve steady
+        # ------------------------------------------------------------------
+        if self.deadband_low <= ph3 <= self.deadband_high:
+            self.last_locked = True
+            self.last_action_reason = "hold"
+            self._last_step_dir = 0
+            if abs(self.splitter._offset2_fast) > 1.2:
+                f1_r, f2_r = self.splitter.split(tot_prev, dt_min=step_m, b_ext=0.0)
+                self._held_fa2d = np.array([f1_r, f2_r], dtype=np.float32)
+            return self._held_fa2d.copy()
+
+        # ------------------------------------------------------------------
+        # 3) Periodic 15-25 min skilled operator pH feedback with larger decisive steps
+        # ------------------------------------------------------------------
+        need_dir = 1 if ph3 > self.deadband_high else -1
+        recovering = (need_dir > 0 and dph_dt < -0.0022) or (need_dir < 0 and dph_dt > 0.0022)
+        severe_worsening = (ph3 > 3.62 and dph_dt > 0.0028) or (ph3 < 2.84 and dph_dt < -0.0028)
+
+        if recovering:
+            self.last_locked = True
+            self.last_action_reason = "hold"
+            return self._held_fa2d.copy()
+
+        if self._wait_after_step_min > 0 and (need_dir == self._last_step_dir) and (not severe_worsening):
+            self.last_locked = True
+            self.last_action_reason = "hold"
+            return self._held_fa2d.copy()
+
+        emergency = (ph3 < 2.75 or ph3 > 3.78) and (self._elapsed_since_check >= 15) and (not recovering)
+        if self._minutes_until_check > 0 and not emergency:
+            self.last_locked = True
+            self.last_action_reason = "hold"
+            return self._held_fa2d.copy()
+
+        self.last_locked = False
+        self.last_action_reason = "periodic_fb"
+        self.periodic_fb_count += 1
+        self._elapsed_since_check = 0
+        self._minutes_until_check = int(self.rng.integers(lo_i, hi_i + 1))
+
+        # Include subtle residual ore/liquid drift compensation + decisive larger feedback step
+        if ph3 > self.deadband_high:
+            excess = ph3 - self.deadband_high
+            raw_step = self.base_step_m3h + self.step_gain_m3h_per_ph * excess
+        else:
+            excess = self.deadband_low - ph3
+            raw_step = -(self.base_step_m3h + self.step_gain_m3h_per_ph * excess)
+            if ph3 < 2.80:
+                raw_step -= 4.0
+                self.last_interlocked = True
+
+        # Add any sub-threshold (<3.8 t/h) accumulated feed drift on the same manual intervention
+        dm_eff_res = (
+            (self._m1_f - self._m1_anc)
+            + (self._m2_f - self._m2_anc)
+            + 0.81 * (self._m3_f - self._m3_anc)
+        )
+        dfsup_res = self._fsup_f - self._fsup_anc
+        dfmix_res = self._fmix_f - self._fmix_anc
+        ff_trim = (
+            self.ff_scale * self.gamma_m * dm_eff_res
+            - self.liq_ff_attention * (self.k_sup * dfsup_res + self.k_mix * dfmix_res)
+        )
+        raw_step += float(np.clip(ff_trim, -12.0, 12.0))
+
+        q = max(1.0, self.quant_step_m3h)
+        step_q = float(np.clip(round(raw_step / q) * q, -self.max_fb_step_m3h, self.max_fb_step_m3h))
+        if abs(step_q) < q:
+            step_q = math.copysign(q, raw_step)
+
+        new_tot = float(np.clip(tot_prev + step_q, pc.fa_min_m3h, pc.fa_max_m3h))
+        b_ext_m = float(np.clip(-18.0 * (ph3 - self.cfg.controller.target_ph), -12.0, 12.0))
+        f1, f2 = self.splitter.split(new_tot, dt_min=step_m, b_ext=b_ext_m)
+        self._held_fa2d = np.array([f1, f2], dtype=np.float32)
+        self._sync_anchors()
+        lo_w, hi_w = self.wait_after_step_range_min
+        self._wait_after_step_min = int(self.rng.integers(lo_w, hi_w + 1))
+        self._last_step_dir = need_dir
+        return self._held_fa2d.copy()
+
+    def act(self, obs: dict[str, np.ndarray]) -> np.ndarray:
+        self.observe_minute(obs)
+        return self.decide(obs, dt_min=1)
+
+
 class MediumStaticFF2DController:
     """V2.2 Tier-1 (`medium_static_ff` / `StaticFFPID_5m`): nominal Cf=170/beta=0.91 static FF + slow Ki + fixed split."""
 
@@ -1791,9 +2140,9 @@ class GoodSpatialFF2DController:
         ff_scale: float = 1.0,
         kp: float = 18.5,
         ki: float = 0.135,
-        kd: float = 115.0,
+        kd: float = 88.0,
         fa2_err_threshold: float = 0.09,
-        fa2_err_gain_m3h: float = 46.0,
+        fa2_err_gain_m3h: float = 26.0,
     ):
         c_loc = copy.deepcopy(cfg)
         c_loc.controller.v21_static_ff_mode = False  # Enables residence-aligned M1/M2/M3/Fsup/Fmix dynamic FF
@@ -1804,8 +2153,8 @@ class GoodSpatialFF2DController:
         c_loc.controller.ff_g_fb = 1.0
         c_loc.controller.ff_ki_scale = 1.0
         c_loc.controller.ff_ctrl_deadband_ph = 0.014
-        c_loc.controller.slew_up_m3h_per_min = 6.2
-        c_loc.controller.slew_down_m3h_per_min = 6.8
+        c_loc.controller.slew_up_m3h_per_min = 3.2
+        c_loc.controller.slew_down_m3h_per_min = 4.2
         self.cfg = c_loc
         self.fa2_err_threshold = float(fa2_err_threshold)
         self.fa2_err_gain_m3h = float(fa2_err_gain_m3h)
@@ -1820,9 +2169,17 @@ class GoodSpatialFF2DController:
             c_loc,
             crew_bias_m3h=float(crew_bias_m3h),
             k_m3_bias=float(k_m3_bias),
-            fast_route_fa2=0.86,
+            fast_route_fa2=0.66,
             tau_relax_min=38.0,
             slow_drift_sigma_m3h=0.0,
+        )
+        self._b_err_smooth = 0.0
+        self._prev_fa2d_out = np.array(
+            [
+                c_loc.plant.alpha_acid_nom * c_loc.plant.fa_nom_m3h,
+                (1.0 - c_loc.plant.alpha_acid_nom) * c_loc.plant.fa_nom_m3h,
+            ],
+            dtype=np.float64,
         )
         self.last_locked = False
 
@@ -1837,11 +2194,17 @@ class GoodSpatialFF2DController:
             return 0.0
         excess = math.copysign(abs(err) - self.fa2_err_threshold, err)
         # Negative b_ext shifts flow toward Fa2 (err > +0.09 -> add Fa2 fast; err < -0.09 -> cut Fa2 fast)
-        return float(np.clip(-self.fa2_err_gain_m3h * excess, -28.0, 28.0))
+        return float(np.clip(-self.fa2_err_gain_m3h * excess, -18.0, 18.0))
 
     def reset(self, *, seed: int = 0) -> None:
         self.inner.reset(seed=int(seed))
         self.splitter.reset(seed=int(seed) + 7919)
+        self._b_err_smooth = 0.0
+        pc = self.cfg.plant
+        self._prev_fa2d_out = np.array(
+            [pc.alpha_acid_nom * pc.fa_nom_m3h, (1.0 - pc.alpha_acid_nom) * pc.fa_nom_m3h],
+            dtype=np.float64,
+        )
 
     def observe_minute(self, obs_1min: dict[str, np.ndarray]) -> None:
         self.inner.observe_minute(obs_1min)
@@ -1870,7 +2233,9 @@ class GoodSpatialFF2DController:
         q_meas = float(cur[1] + cur[2] + cur[6] + cur[7])
         self.inner.fb_gain_override = float(np.clip(q_meas / max(200.0, q_nom), 1.00, 1.55))
         self.inner.bumpless_init(f1_0 + f2_0, obs_1min, warmup_obs_1min_seq, dt_min_ref=dt_min_ref)
-        self.splitter.bumpless_init(f1_0, f2_0, obs_1min, b_ext0=self._err_fa2_bias(obs_1min))
+        self._b_err_smooth = self._err_fa2_bias(obs_1min)
+        self.splitter.bumpless_init(f1_0, f2_0, obs_1min, b_ext0=self._b_err_smooth)
+        self._prev_fa2d_out = np.array([f1_0, f2_0], dtype=np.float64)
         if self.splitter._m3_f > 1.5:
             # Do not suppress M3 -> Fa2 active spatial split for 38 min when taking over from fixed-split crews
             self.splitter._offset2_fast = max(self.splitter._offset2_fast, -2.5)
@@ -1883,8 +2248,25 @@ class GoodSpatialFF2DController:
         # High-throughput feedback gain boost in R3/R4b (compensates 1/Q CSTR dilution without attenuating R2)
         self.inner.fb_gain_override = float(np.clip(q_meas / max(200.0, q_nom), 1.00, 1.55))
         tot_cmd = float(self.inner.decide(obs_1min, dt_min=dt_min))
-        b_err = self._err_fa2_bias(obs_1min)
-        f1, f2 = self.splitter.split(tot_cmd, dt_min=dt_min, b_ext=b_err)
+        b_err_raw = self._err_fa2_bias(obs_1min)
+        alpha_be = 0.55 if dt_min >= 4 else 0.18
+        self._b_err_smooth += alpha_be * (b_err_raw - self._b_err_smooth)
+        f1, f2 = self.splitter.split(tot_cmd, dt_min=dt_min, b_ext=self._b_err_smooth)
+
+        # Gentle per-valve rate limiter during continuous operation (preserves clean zero-seat transitions)
+        max_dv = 14.0 if dt_min >= 4 else 4.0
+        p1, p2 = float(self._prev_fa2d_out[0]), float(self._prev_fa2d_out[1])
+        is_zero_transition = (f2 < 0.5) != (p2 < 0.5)
+        if not is_zero_transition:
+            f1 = float(np.clip(f1, p1 - max_dv, p1 + max_dv))
+            f2 = float(np.clip(f2, p2 - max_dv, p2 + max_dv))
+            f1, f2 = apply_bidirectional_valve_overflow(f1, f2, pc.fa1_bounds_m3h, pc.fa2_bounds_m3h)
+            if f2 < self.cfg.instrument.fa2_zero_seat_m3h:
+                f1 = float(np.clip(f1 + f2, pc.fa1_bounds_m3h[0], pc.fa1_bounds_m3h[1]))
+                f2 = 0.0
+            self.splitter._prev_fa1, self.splitter._prev_fa2 = f1, f2
+
+        self._prev_fa2d_out = np.array([f1, f2], dtype=np.float64)
         self.inner._prev_cmd = float(f1 + f2)
         return np.array([f1, f2], dtype=np.float32)
 
@@ -1896,15 +2278,17 @@ class GoodSpatialFF2DController:
 def sample_shift_spec_v22(role: str, rng: np.random.Generator) -> ShiftSpecV22:
     """Sample causally independent V2.2 shift parameters (stationary per-shift crew_bias for wide 2D split coverage, zero sp_wave)."""
     if role == "poor_step_lag":
+        # Upgraded skilled event-triggered manual operator (15-25m check, +/-0.18 deadzone, |dM_tot|>=3.8 immediate FF,
+        # tighter crew split bias, accurate stoichiometric FF, larger decisive valve steps).
         return ShiftSpecV22(
             role=role,
-            crew_bias_m3h=float(rng.uniform(38.0, 78.0)),
-            ff_scale=1.0,
-            k_m3_bias=0.0,
-            check_interval_range_min=(40, 56),
-            deadband_low=2.94,
-            deadband_high=3.56,
-            quant_step_m3h=float(rng.choice([4.5, 5.0, 5.5])),
+            crew_bias_m3h=float(rng.uniform(46.0, 62.0)),
+            ff_scale=float(rng.uniform(0.985, 1.015)),
+            k_m3_bias=float(rng.uniform(-1.6, -0.8)),
+            check_interval_range_min=(15, 25),
+            deadband_low=3.07,
+            deadband_high=3.43,
+            quant_step_m3h=float(rng.choice([5.0, 5.5, 6.0])),
         )
     if role == "medium_static_ff":
         return ShiftSpecV22(
@@ -1925,12 +2309,13 @@ def sample_shift_spec_v22(role: str, rng: np.random.Generator) -> ShiftSpecV22:
 
 def instantiate_v22_role_controller(spec: ShiftSpecV22, cfg: LeachBenchmarkConfig):
     if spec.role == "poor_step_lag":
-        return PoorStepLag2DController(
+        return SkilledManualEventFF2DController(
             cfg,
             crew_bias_m3h=spec.crew_bias_m3h,
-            deadband_low=spec.deadband_low,
-            deadband_high=spec.deadband_high,
+            k_m3_bias=spec.k_m3_bias,
+            deadband_half_ph=0.5 * (spec.deadband_high - spec.deadband_low),
             check_interval_range_min=spec.check_interval_range_min,
+            ff_scale=spec.ff_scale,
             quant_step_m3h=spec.quant_step_m3h,
         )
     if spec.role == "medium_static_ff":
@@ -1966,15 +2351,15 @@ def build_workshop_v22_schedule(seed: int, *, n_kept_shifts: int = 15) -> list[S
 
 
 class WorkshopBehaviorSchedulerV22:
-    """V2.2-2D 3-tier 8h shift behavior scheduler with tau=6m AR(1) exploration and Fa2 zero-seat protection.
+    """V2.2-2D 3-tier 8h shift behavior scheduler with low-frequency C1 persistent excitation & smooth shift handovers.
 
     Design invariants:
       1. 8h (96-step) shift roster depends ONLY on `seed` (causally independent of `RegimeWeekGenerator`).
-      2. Bumpless handover at t = 4h (`bumpless_init` / `init_at_cold_start`) and every 8h boundary.
-      3. `poor_step_lag` stays 100% locked inside [3.05, 3.45] (zero exploration noise).
-      4. `medium_static_ff` & `good_spatial_ff` add tau = 6 min AR(1) exploration:
-           sigma_tot = 2.4 (clip +/-6.5), sigma_diff = 3.0 (clip +/-8.0) -> ~1.73 m3/h innovation/valve,
-         masking differential noise whenever base `Fa2_cmd < 1.5 m3/h` to protect zero-seating.
+      2. Smooth 20-min (4-step) convex handover blend at every 8h shift boundary (zero sudden shift cliffs).
+      3. `poor_step_lag` stays 100% locked inside deadband / between operator checks (zero exploration noise).
+      4. `medium_static_ff` & `good_spatial_ff` add low-frequency C1-smooth persistent excitation matched to the
+         60-100 min 3-tank CSTR time constant (co-directional total drift tau=34m + ultra-slow split drift tau=72m)
+         paired with a DCS anti-chatter setpoint hold deadzone, masking differential noise when `Fa2_cmd < 1.5`.
     """
 
     def __init__(
@@ -1985,11 +2370,17 @@ class WorkshopBehaviorSchedulerV22:
         kept_episode_steps: int | None = None,
         shift_steps: int = 96,
         exploration: bool = True,
-        tau_exp_min: float = 6.0,
-        sigma_tot_m3h: float = 2.4,
-        clip_tot_m3h: float = 6.5,
-        sigma_diff_m3h: float = 4.2,
-        clip_diff_m3h: float = 10.5,
+        tau_exp_min: float = 21.0,
+        tau_smooth_min: float = 3.8,
+        sigma_tot_m3h: float = 5.2,
+        clip_tot_m3h: float = 10.0,
+        tau_diff_min: float = 27.0,
+        tau_diff_smooth_min: float = 5.2,
+        sigma_diff_m3h: float = 6.2,
+        clip_diff_m3h: float = 12.0,
+        hold_dz_good_m3h: float = 1.35,
+        hold_dz_med_m3h: float = 1.48,
+        handover_blend_steps: int = 4,
     ):
         self.cfg = copy.deepcopy(cfg)
         self.seed = int(seed)
@@ -1999,10 +2390,16 @@ class WorkshopBehaviorSchedulerV22:
         self.shift_steps = max(1, int(shift_steps))
         self.exploration = bool(exploration)
         self.tau_exp_min = float(max(1.0, tau_exp_min))
+        self.tau_smooth_min = float(max(1.0, tau_smooth_min))
         self.sigma_tot = float(sigma_tot_m3h)
         self.clip_tot = float(clip_tot_m3h)
+        self.tau_diff_min = float(max(1.0, tau_diff_min))
+        self.tau_diff_smooth_min = float(max(1.0, tau_diff_smooth_min))
         self.sigma_diff = float(sigma_diff_m3h)
         self.clip_diff = float(clip_diff_m3h)
+        self.hold_dz_good = float(max(0.0, hold_dz_good_m3h))
+        self.hold_dz_med = float(max(0.0, hold_dz_med_m3h))
+        self.handover_blend_steps = max(1, int(handover_blend_steps))
 
         n_shifts = max(1, math.ceil(self.kept_steps / float(self.shift_steps)))
         self.shift_specs = build_workshop_v22_schedule(self.seed, n_kept_shifts=n_shifts)
@@ -2011,7 +2408,9 @@ class WorkshopBehaviorSchedulerV22:
         self.role_ctrl.reset(seed=self.seed * 131 + 17)
 
         self.rng_exp = np.random.default_rng(self.seed * 65537 + 313)
+        self._e_tot_ou = 0.0
         self._e_tot = 0.0
+        self._e_diff_ou = 0.0
         self._e_diff = 0.0
         self._recent_1min: list[dict[str, np.ndarray]] = []
         self._step_in_kept = 0
@@ -2023,6 +2422,8 @@ class WorkshopBehaviorSchedulerV22:
             dtype=np.float64,
         )
         self._prev_out_fa2d = self._prev_base_fa2d.copy()
+        self._handover_from_fa2d = self._prev_out_fa2d.copy()
+        self._handover_rem = 0
         self.last_interlocked = False
 
     def reset(self, *, seed: int | None = None) -> None:
@@ -2034,10 +2435,13 @@ class WorkshopBehaviorSchedulerV22:
         self.role_ctrl = instantiate_v22_role_controller(self.active_spec, self.cfg)
         self.role_ctrl.reset(seed=self.seed * 131 + 17)
         self.rng_exp = np.random.default_rng(self.seed * 65537 + 313)
+        self._e_tot_ou = 0.0
         self._e_tot = 0.0
+        self._e_diff_ou = 0.0
         self._e_diff = 0.0
         self._recent_1min = []
         self._step_in_kept = 0
+        self._handover_rem = 0
         self.last_interlocked = False
 
     @property
@@ -2055,7 +2459,9 @@ class WorkshopBehaviorSchedulerV22:
         warmup_obs_1min_seq: Sequence[dict[str, np.ndarray]] | None = None,
     ) -> None:
         self._step_in_kept = 0
+        self._e_tot_ou = 0.0
         self._e_tot = 0.0
+        self._e_diff_ou = 0.0
         self._e_diff = 0.0
         arr = np.asarray(fa2d_init, dtype=np.float64).reshape(-1)
         if arr.size >= 2:
@@ -2066,6 +2472,8 @@ class WorkshopBehaviorSchedulerV22:
             f2_0 = tot0 - f1_0
         self._prev_base_fa2d = np.array([f1_0, f2_0], dtype=np.float64)
         self._prev_out_fa2d = self._prev_base_fa2d.copy()
+        self._handover_from_fa2d = self._prev_out_fa2d.copy()
+        self._handover_rem = 0
         seq = list(warmup_obs_1min_seq) if warmup_obs_1min_seq is not None else [obs_1min]
         self._recent_1min = seq[-120:]
         self.active_spec = self.shift_specs[0]
@@ -2092,22 +2500,31 @@ class WorkshopBehaviorSchedulerV22:
     def _step_ar1_exploration(self, dt_min: int) -> tuple[float, float]:
         if not self.exploration:
             return 0.0, 0.0
-        rho = math.exp(-float(dt_min) / self.tau_exp_min)
-        innov = math.sqrt(max(0.0, 1.0 - rho * rho))
-        self._e_tot = float(
+        dt_f = float(max(1, dt_min))
+        # C1-smooth 2nd-order OU persistent excitation (eliminates 5-min white-noise sawtooth & anti-phase chatter)
+        rho_t = math.exp(-dt_f / self.tau_exp_min)
+        inn_t = math.sqrt(max(0.0, 1.0 - rho_t * rho_t))
+        self._e_tot_ou = float(
             np.clip(
-                rho * self._e_tot + self.rng_exp.normal(0.0, self.sigma_tot * innov),
+                rho_t * self._e_tot_ou + self.rng_exp.normal(0.0, self.sigma_tot * inn_t),
                 -self.clip_tot,
                 self.clip_tot,
             )
         )
-        self._e_diff = float(
+        a_t = 1.0 - math.exp(-dt_f / self.tau_smooth_min)
+        self._e_tot = float(np.clip(self._e_tot + a_t * (self._e_tot_ou - self._e_tot), -self.clip_tot, self.clip_tot))
+
+        rho_d = math.exp(-dt_f / self.tau_diff_min)
+        inn_d = math.sqrt(max(0.0, 1.0 - rho_d * rho_d))
+        self._e_diff_ou = float(
             np.clip(
-                rho * self._e_diff + self.rng_exp.normal(0.0, self.sigma_diff * innov),
+                rho_d * self._e_diff_ou + self.rng_exp.normal(0.0, self.sigma_diff * inn_d),
                 -self.clip_diff,
                 self.clip_diff,
             )
         )
+        a_d = 1.0 - math.exp(-dt_f / self.tau_diff_smooth_min)
+        self._e_diff = float(np.clip(self._e_diff + a_d * (self._e_diff_ou - self._e_diff), -self.clip_diff, self.clip_diff))
         return self._e_tot, self._e_diff
 
     def decide(self, cur_obs_1min: dict[str, np.ndarray], dt_min: int = 5) -> np.ndarray:
@@ -2120,10 +2537,12 @@ class WorkshopBehaviorSchedulerV22:
             self.role_ctrl.reset(seed=self.seed * 131 + (s_idx + 1) * 977 + 19)
             if hasattr(self.role_ctrl, "inner"):
                 self.role_ctrl.inner._handover_from_poor = was_poor
-            self.role_ctrl.bumpless_init(self._prev_base_fa2d, cur_obs_1min, self._recent_1min, dt_min_ref=dt_min)
+            self.role_ctrl.bumpless_init(self._prev_out_fa2d, cur_obs_1min, self._recent_1min, dt_min_ref=dt_min)
             if hasattr(self.role_ctrl, "inner"):
                 self.role_ctrl.inner._handover_from_poor = False
             self.active_spec = sp_new
+            self._handover_from_fa2d = self._prev_out_fa2d.copy()
+            self._handover_rem = self.handover_blend_steps if sp_new.role != "poor_step_lag" else 0
 
         base_fa2d = np.asarray(self.role_ctrl.decide(cur_obs_1min, dt_min=dt_min), dtype=np.float64)
         self._prev_base_fa2d = base_fa2d.copy()
@@ -2131,54 +2550,69 @@ class WorkshopBehaviorSchedulerV22:
 
         # Pure valve lock on `poor_step_lag` inside deadzone / between operator checks
         if self.active_spec.role == "poor_step_lag":
-            self._e_tot *= 0.4
-            self._e_diff *= 0.4
+            self._e_tot_ou *= 0.85
+            self._e_tot *= 0.85
+            self._e_diff_ou *= 0.85
+            self._e_diff *= 0.85
             self._prev_out_fa2d = base_fa2d.copy()
             self._step_in_kept += 1
             return base_fa2d.astype(np.float32)
 
         e_tot, e_diff = self._step_ar1_exploration(dt_min)
-        if not self.exploration:
-            self._prev_out_fa2d = base_fa2d.copy()
-            self._step_in_kept += 1
-            return base_fa2d.astype(np.float32)
-
         pc = self.cfg.plant
         lo1, hi1 = pc.fa1_bounds_m3h
         lo2, hi2 = pc.fa2_bounds_m3h
-        f1_b, f2_b = float(base_fa2d[0]), float(base_fa2d[1])
-        m1_now = float(cur_obs_1min["history"][-1, 3])
-        f1_floor = max(lo1, (float(self.cfg.multi_rate.fa1_min_acid_ore_ratio) + 0.05) * m1_now)
-        max_r2 = float(self.cfg.multi_rate.fa2_split_comfort_max)
 
-        # Protect Fa2 zero-seating when base Fa2_cmd < 1.5 m3/h
-        if f2_b < 1.5:
-            f1_raw = f1_b + e_tot
-            f2_raw = 0.0 if f2_b < self.cfg.instrument.fa2_zero_seat_m3h else f2_b
+        if not self.exploration:
+            f1_out, f2_out = float(base_fa2d[0]), float(base_fa2d[1])
         else:
-            f1_raw = f1_b + 0.5 * e_tot + 0.5 * e_diff
-            f2_raw = f2_b + 0.5 * e_tot - 0.5 * e_diff
-            tot_raw = max(1.0, f1_raw + f2_raw)
-            if f2_raw > max_r2 * tot_raw:
-                sh = f2_raw - max_r2 * tot_raw
-                f2_raw -= sh
-                f1_raw += sh
-            if f1_raw < f1_floor and (f1_raw + f2_raw) > f1_floor:
-                nd = min(f1_floor - f1_raw, max(0.0, f2_raw))
-                f1_raw += nd
-                f2_raw -= nd
+            f1_b, f2_b = float(base_fa2d[0]), float(base_fa2d[1])
+            m1_now = float(cur_obs_1min["history"][-1, 3])
+            f1_floor = max(lo1, (float(self.cfg.multi_rate.fa1_min_acid_ore_ratio) + 0.05) * m1_now)
+            max_r2 = float(self.cfg.multi_rate.fa2_split_comfort_max)
 
-        f1_out, f2_out = apply_bidirectional_valve_overflow(f1_raw, f2_raw, (lo1, hi1), (lo2, hi2))
-        if f2_out < self.cfg.instrument.fa2_zero_seat_m3h:
-            f1_out = float(np.clip(f1_out + f2_out, lo1, hi1))
-            f2_out = 0.0
+            # Protect Fa2 zero-seating when base Fa2_cmd < 1.5 m3/h
+            if f2_b < 1.5:
+                f1_raw = f1_b + e_tot
+                f2_raw = 0.0 if f2_b < self.cfg.instrument.fa2_zero_seat_m3h else f2_b
+            else:
+                f1_raw = f1_b + 0.5 * e_tot + 0.5 * e_diff
+                f2_raw = f2_b + 0.5 * e_tot - 0.5 * e_diff
+                tot_raw = max(1.0, f1_raw + f2_raw)
+                if f2_raw > max_r2 * tot_raw:
+                    sh = f2_raw - max_r2 * tot_raw
+                    f2_raw -= sh
+                    f1_raw += sh
+                if f1_raw < f1_floor and (f1_raw + f2_raw) > f1_floor:
+                    nd = min(f1_floor - f1_raw, max(0.0, f2_raw))
+                    f1_raw += nd
+                    f2_raw -= nd
 
-        # Realistic DCS anti-chatter setpoint hold deadzone (1.20 m3/h on good_spatial_ff, 1.40 m3/h on medium)
-        hold_dz = 1.20 if self.active_spec.role == "good_spatial_ff" else 1.40
-        if abs(f1_out - float(self._prev_out_fa2d[0])) < hold_dz:
-            f1_out = float(self._prev_out_fa2d[0])
-        if f2_out > 0.0 and abs(f2_out - float(self._prev_out_fa2d[1])) < hold_dz:
-            f2_out = float(self._prev_out_fa2d[1])
+            f1_out, f2_out = apply_bidirectional_valve_overflow(f1_raw, f2_raw, (lo1, hi1), (lo2, hi2))
+            if f2_out < self.cfg.instrument.fa2_zero_seat_m3h:
+                f1_out = float(np.clip(f1_out + f2_out, lo1, hi1))
+                f2_out = 0.0
+
+        # Smooth 20-min convex shift handover blend (eliminates >10 m3/h cliffs at 8h boundaries)
+        if self._handover_rem > 0:
+            step_idx = self.handover_blend_steps - self._handover_rem + 1
+            w_new = float(step_idx) / float(self.handover_blend_steps)
+            h1, h2 = float(self._handover_from_fa2d[0]), float(self._handover_from_fa2d[1])
+            f1_out = (1.0 - w_new) * h1 + w_new * f1_out
+            if not (f2_out < 0.5 and h2 < 0.5):
+                f2_out = (1.0 - w_new) * h2 + w_new * f2_out
+                if f2_out < self.cfg.instrument.fa2_zero_seat_m3h:
+                    f1_out = float(np.clip(f1_out + f2_out, lo1, hi1))
+                    f2_out = 0.0
+            self._handover_rem -= 1
+
+        # Realistic DCS anti-chatter setpoint hold deadzone (staircase release without 5-min sawtooth!)
+        if self.exploration:
+            hold_dz = self.hold_dz_good if self.active_spec.role == "good_spatial_ff" else self.hold_dz_med
+            if abs(f1_out - float(self._prev_out_fa2d[0])) < hold_dz:
+                f1_out = float(self._prev_out_fa2d[0])
+            if f2_out > 0.0 and float(self._prev_out_fa2d[1]) > 0.0 and abs(f2_out - float(self._prev_out_fa2d[1])) < hold_dz:
+                f2_out = float(self._prev_out_fa2d[1])
 
         self._prev_out_fa2d = np.array([f1_out, f2_out], dtype=np.float64)
         self._step_in_kept += 1

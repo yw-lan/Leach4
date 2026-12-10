@@ -34,19 +34,19 @@ def test_v22_dual_disturbance_modes_no_nan_and_zero_leakage():
         assert obs["flat"].shape == (160,)
         assert np.all(np.isfinite(obs["flat"]))
         assert "fa2d_cmd0" in r_info and r_info["fa2d_cmd0"].shape == (2,)
-        for bad_key in ("cf_true_gl", "beta_sol_true", "regime_id", "pH3_true", "s_zno_1_gl"):
+        for bad_key in ("cf_true_gl", "beta_sol_true", "regime_id", "regime_flag", "pH3_true", "s_zno_1_gl"):
             assert bad_key not in obs
 
         for _ in range(24):
             obs, r_k, term, trunc, info = env.step(np.array([95.6, 37.2], dtype=np.float32))
             assert np.all(np.isfinite(obs["flat"]))
             assert -1.0 <= r_k <= 1.0
-            for bad_key in ("cf_true_gl", "beta_sol_true", "regime_id", "pH3_true", "s_zno_1_gl"):
+            for bad_key in ("cf_true_gl", "beta_sol_true", "regime_id", "regime_flag", "pH3_true", "s_zno_1_gl"):
                 assert bad_key not in info
         assert trunc is True and term is False
         diags = env.get_diagnostics()
         assert len(diags) == 24 * 5
-        assert all("regime_id" in d for d in diags)
+        assert all("regime_id" in d and "regime_flag" in d for d in diags)
         if not sec_flag:
             assert all(abs(d["csup_true_gl"] - 25.0) < 1e-9 for d in diags)
             assert all(abs(d["cmix_true_gl"] - 2.5) < 1e-9 for d in diags)
@@ -90,13 +90,52 @@ def test_preview_schedule_matches_env_bit_for_bit_and_cf_independent():
 
 def test_r4a_iso_total_calcine_conservation():
     cfg = make_v22_2d_config(enable_secondary_disturbances=False)
-    # Find a seed with R4a active and verify M3 transfer does not alter M1+M2+M3 vs unshifted sum
     gen = RegimeWeekGenerator(cfg.plant, cfg.disturbance, total_minutes=7475)
     rng = np.random.default_rng(np.random.SeedSequence(10002).spawn(4)[1])
     gen.reset(rng)
     assert np.all(gen._m1_traj >= 10.0)
     assert np.all(gen._m2_traj >= 7.0)
     assert np.allclose(gen._m_tot_traj, gen._m1_traj + gen._m2_traj + gen._m3_traj)
+
+
+def test_v22_async_tiers_causal_m3_and_settling_wakes():
+    cfg = make_v22_2d_config(enable_secondary_disturbances=True)
+    mt_list = []
+    found_r4a_wake = False
+    found_r4b_wake = False
+    found_causal_m3 = False
+
+    for seed in range(10001, 10025):
+        gen = RegimeWeekGenerator(cfg.plant, cfg.disturbance, total_minutes=7475)
+        rng = np.random.default_rng(np.random.SeedSequence(seed).spawn(4)[1])
+        gen.reset(rng)
+        mt_list.append(gen._m_tot_traj[240:7440].copy())
+
+        # Verify causal M3 high-load overflow when macro_id == 3 (away from 40m entry/exit stagger)
+        hi_idx = np.flatnonzero(gen.macro_id_traj == 3)
+        if hi_idx.size > 120:
+            mid_hi = hi_idx[len(hi_idx) // 2]
+            if gen._m3_traj[mid_hi] >= 1.5 and (gen.regime_flag_traj[mid_hi] & 1) != 0:
+                found_causal_m3 = True
+
+        # Verify R4a preserves live belt micro-ripples (not frozen flat) AND includes +105m post-return wake
+        if np.any(gen.iso_shift_mask) and np.any(gen.iso_wake_mask):
+            found_r4a_wake = True
+            assert np.all(gen.regime_id_traj[gen.iso_wake_mask] == 4)
+            assert np.all((gen.regime_flag_traj[gen.iso_wake_mask] & 2) != 0)
+            assert float(np.std(gen._m_tot_traj[gen.iso_shift_mask])) > 0.02
+
+        # Verify R4b includes +95m post-restart dilution wake
+        if np.any(gen.fmix_off_mask) and np.any(gen.fmix_wake_mask):
+            found_r4b_wake = True
+            assert np.all(gen.regime_id_traj[gen.fmix_wake_mask] == 5)
+            assert np.all((gen.regime_flag_traj[gen.fmix_wake_mask] & 8) != 0)
+
+    mt_all = np.concatenate(mt_list)
+    # Former load gaps [33, 36) and [45, 51) must now be richly populated (>5% each)
+    assert float(np.mean((mt_all >= 33.0) & (mt_all < 36.0))) >= 0.05
+    assert float(np.mean((mt_all >= 45.0) & (mt_all < 51.0))) >= 0.05
+    assert found_causal_m3 and found_r4a_wake and found_r4b_wake
 
 
 def test_zero_crossing_reward_continuity_and_bounds():
@@ -206,6 +245,7 @@ class TestV22Core(unittest.TestCase):
         test_v22_dual_disturbance_modes_no_nan_and_zero_leakage()
         test_preview_schedule_matches_env_bit_for_bit_and_cf_independent()
         test_r4a_iso_total_calcine_conservation()
+        test_v22_async_tiers_causal_m3_and_settling_wakes()
         test_zero_crossing_reward_continuity_and_bounds()
         test_minute_weighted_regime_metrics_exclude_absent_weeks()
         test_seed_manifest_stratification_constraints()

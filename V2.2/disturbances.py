@@ -41,6 +41,10 @@ class ExogenousSample:
     regime_id: int = 1
     macro_regime_id: int = 1
     mins_since_hidden_switch: int = 9999
+    regime_flag: int = 0
+    iso_wake_active: bool = False
+    fmix_off_active: bool = False
+    fmix_wake_active: bool = False
 
 
 class BoundedOUProcess:
@@ -1977,28 +1981,91 @@ def _generate_batch_channel_with_switches(
 
 
 class RegimeWeekGenerator:
-    """V2.2-2D independent weekly semi-Markov multi-regime & latent batch disturbance generator.
+    """V2.2-2D asynchronous multi-axis weekly disturbance generator calibrated to Zhuzhou DCS data.
 
-    Properties:
-      1. Every week (`seed`) evolves independently with zero fixed template modulo (`(seed-1)%10` eliminated).
-      2. Macro regimes R1 (55%), R2 (15%), R3 (15%) follow an ergodic semi-Markov chain pre-warmed by 24h
-         for stationary marginal shares; R4a (8%, iso-total cross-tank shift) and R4b (7%, Fmix=0 pump-off)
-         arrive as independent Poisson events embedded cleanly inside macro segments.
-      3. `preview_schedule` executes ONLY the discrete schedule stream (`rng_sched`), guaranteeing 100%
-         bit-for-bit identical `regime_id` timelines without running any ODE or controller.
-      4. Primary hidden variables (`Cf`, `beta_sol`) run on a strictly independent RNG stream (`rng_prim`),
-         never touched by solid/liquid loads or by `enable_secondary_disturbances`.
+    Upgraded realism & physical attribution features:
+      1. Multi-axis asynchronous stepping across empirical Zhuzhou Smelter feeder tiers (`浸出数据.xlsx`),
+         eliminating simultaneous 5-channel jump walls and filling all load bands (`28..65 t/h`, including
+         `35 t/h`, `45 t/h`, `48-50 t/h`) without artificial dead gaps.
+      2. Causal Tank-3# calcine (`M3`) logic: high-load capacity overflow automatically triggered when
+         `M1_sp + M2_sp >= 50 t/h` (`M3 in {5, 7, 10, 12} t/h`), minor shoulder steps when `44.5 <= M1+M2 < 50`,
+         plus `R4a` iso-total cross-tank transfers (`1#/2# -> 3#`) preserving live belt micro-ripples.
+      3. Hydraulic settling wake attribution (`+95~115 min` 3-tank residence memory):
+           - `R4a` (`regime_id=4`) includes `+105 min` post-return acid-mismatch wake;
+           - `R4b` (`regime_id=5`) includes `+95 min` post-restart mixed-liquor dilution wake;
+           - `regime_flag` (4-bit mask: `bit0` high load `M1+M2>=50`, `bit1` `R4a+105m` wake,
+             `bit2` hidden `Cf/beta/Csup` `+105-115m` wake, `bit3` feed step `+95m` wake).
+      4. `preview_schedule` executes ONLY `rng_sched`, matching `ZhuyeNeutralLeachEnv` `regime_id` bit-for-bit,
+         while `Cf` and `beta_sol` remain on an isolated `rng_prim` stream invariant to `enable_secondary_disturbances`.
     """
 
-    # Ergodic jump matrix on macro states {0: R1, 1: R2, 2: R3}
-    # Stationary visit probs ~ (0.638, 0.191, 0.171); weighted by mean holds (23h, 20h, 20h) -> (0.670, 0.174, 0.156)
-    # Naturally yields ~8-10% pure-macro-R1 calm weeks, ~65-70% partial-regime weeks, and ~22-26% all-regime weeks,
-    # while hitting population shares (55%, 15%, 15%, 8%, 7%) within <0.5pp BEFORE stratification!
+    # Ergodic throughput-campaign jump matrix on {0: R1 Nominal, 1: R2 Low-Load, 2: R3 High-Load}
+    # Forbids direct R2 <-> R3 cliff jumps (every Low <-> High shift steps smoothly through R1!),
+    # calibrated so stationary post-wake shares hit (R1=55%, R2=15%, R3=15%, R4a=8%, R4b=7%).
     MACRO_JUMP_MATRIX: tuple[tuple[float, float, float], ...] = (
-        (0.675, 0.175, 0.150),  # from R1
-        (0.640, 0.240, 0.120),  # from R2
-        (0.640, 0.120, 0.240),  # from R3
+        (0.675, 0.174, 0.151),  # from R1 (Nominal Dual-Tank; preserves ~8-9% calm weeks)
+        (0.605, 0.395, 0.000),  # from R2 (Low-Load -> steps back via R1, zero R2->R3 cliff)
+        (0.645, 0.000, 0.355),  # from R3 (High-Load -> steps back via R1, zero R3->R2 cliff)
     )
+
+    # Plant-calibrated discrete calcine feeder tier tables from Zhuzhou DCS (`浸出数据.xlsx`, N=8,330)
+    LOW_TIER_PAIRS: tuple[tuple[float, float], ...] = (
+        (16.0, 12.0),
+        (18.0, 12.0),
+        (20.0, 12.0),
+        (18.0, 15.0),
+        (20.0, 14.0),
+        (20.0, 15.0),
+        (20.0, 16.0),
+    )
+    LOW_TIER_PROBS: tuple[float, ...] = (0.09, 0.14, 0.08, 0.19, 0.10, 0.28, 0.12)
+
+    NOM_TIER_PAIRS: tuple[tuple[float, float], ...] = (
+        (20.0, 18.0),
+        (20.0, 20.0),
+        (25.0, 15.0),
+        (22.0, 18.0),
+        (26.0, 15.0),
+        (22.0, 20.0),
+        (24.0, 18.0),
+        (25.0, 18.0),
+        (24.0, 20.0),
+        (22.0, 22.0),
+        (25.0, 20.0),
+        (26.0, 20.0),
+        (24.0, 22.0),
+        (25.0, 22.0),
+        (26.0, 22.0),
+        (25.0, 24.0),
+    )
+    NOM_TIER_PROBS: tuple[float, ...] = (
+        0.045,
+        0.135,
+        0.055,
+        0.035,
+        0.025,
+        0.055,
+        0.025,
+        0.035,
+        0.065,
+        0.030,
+        0.195,
+        0.120,
+        0.035,
+        0.050,
+        0.060,
+        0.035,
+    )
+
+    HIGH_TIER_PAIRS: tuple[tuple[float, float], ...] = (
+        (25.0, 25.0),
+        (26.0, 25.0),
+        (26.0, 26.0),
+        (28.0, 25.0),
+        (28.0, 26.0),
+        (30.0, 25.0),
+    )
+    HIGH_TIER_PROBS: tuple[float, ...] = (0.26, 0.30, 0.14, 0.16, 0.08, 0.06)
 
     def __init__(self, plant_cfg: PlantConfig, dist_cfg: DisturbanceConfig, *, total_minutes: int = 7475):
         self.pcfg = plant_cfg
@@ -2016,9 +2083,12 @@ class RegimeWeekGenerator:
         self.week_profile_desc: str = ""
         self.week_archetype: str = "partial"
         self.iso_shift_mask = np.zeros(self.total_min, dtype=np.bool_)
+        self.iso_wake_mask = np.zeros(self.total_min, dtype=np.bool_)
         self.fmix_off_mask = np.zeros(self.total_min, dtype=np.bool_)
+        self.fmix_wake_mask = np.zeros(self.total_min, dtype=np.bool_)
         self.regime_id_traj = np.ones(self.total_min, dtype=np.int32)
         self.macro_id_traj = np.ones(self.total_min, dtype=np.int32)
+        self.regime_flag_traj = np.zeros(self.total_min, dtype=np.int32)
         self.mins_since_switch_traj = np.full(self.total_min, 9999, dtype=np.int32)
 
         self._m1_traj = np.zeros(self.total_min, dtype=np.float64)
@@ -2053,41 +2123,76 @@ class RegimeWeekGenerator:
             return dc.v22_r2_hold_min_range
         return dc.v22_r3_hold_min_range
 
-    def _macro_bands(self, macro_id: int) -> dict[str, tuple[float, float]]:
-        dc = self.dcfg
-        if macro_id == 1:
-            return {
-                "m1": dc.v22_r1_m1_bounds_th,
-                "m2": dc.v22_r1_m2_bounds_th,
-                "m3": (0.0, 0.0),
-                "fsup": dc.v22_r1_fsup_bounds_m3h,
-                "fmix": dc.v22_r1_fmix_bounds_m3h,
-            }
+    @classmethod
+    def _tier_table_for_band(cls, macro_id: int) -> tuple[tuple[tuple[float, float], ...], np.ndarray]:
         if macro_id == 2:
-            return {
-                "m1": dc.v22_r2_m1_bounds_th,
-                "m2": dc.v22_r2_m2_bounds_th,
-                "m3": (0.0, 0.0),
-                "fsup": dc.v22_r2_fsup_bounds_m3h,
-                "fmix": dc.v22_r2_fmix_bounds_m3h,
-            }
-        return {
-            "m1": dc.v22_r3_m1_bounds_th,
-            "m2": dc.v22_r3_m2_bounds_th,
-            "m3": dc.v22_r3_m3_bounds_th,
-            "fsup": dc.v22_r3_fsup_bounds_m3h,
-            "fmix": dc.v22_r3_fmix_bounds_m3h,
-        }
+            p = np.asarray(cls.LOW_TIER_PROBS, dtype=np.float64)
+            return cls.LOW_TIER_PAIRS, p / np.sum(p)
+        if macro_id == 3:
+            p = np.asarray(cls.HIGH_TIER_PROBS, dtype=np.float64)
+            return cls.HIGH_TIER_PAIRS, p / np.sum(p)
+        p = np.asarray(cls.NOM_TIER_PROBS, dtype=np.float64)
+        return cls.NOM_TIER_PAIRS, p / np.sum(p)
+
+    @classmethod
+    def _sample_band_pair(
+        cls,
+        rng: np.random.Generator,
+        macro_id: int,
+        prev_pair: tuple[float, float] | None = None,
+        *,
+        prefer_single_feeder: bool = False,
+    ) -> tuple[float, float]:
+        pairs, probs = cls._tier_table_for_band(macro_id)
+        if prefer_single_feeder and prev_pair is not None:
+            pm1, pm2 = prev_pair
+            cand_idx = [
+                i
+                for i, (m1, m2) in enumerate(pairs)
+                if ((abs(m1 - pm1) < 1e-6) != (abs(m2 - pm2) < 1e-6))
+                and abs(m1 - pm1) <= 6.0
+                and abs(m2 - pm2) <= 6.0
+            ]
+            if cand_idx:
+                sub_p = probs[cand_idx]
+                sub_p = sub_p / np.sum(sub_p)
+                pick_i = int(rng.choice(cand_idx, p=sub_p))
+                return pairs[pick_i]
+        pick_i = int(rng.choice(len(pairs), p=probs))
+        return pairs[pick_i]
+
+    @staticmethod
+    def _smooth_step_array_with_ramps(
+        sp_arr: np.ndarray,
+        rng: np.random.Generator,
+        ramp_range: tuple[int, int],
+    ) -> tuple[np.ndarray, list[int]]:
+        """Smooth piecewise-constant feeder setpoints with cosine ramps and return step onset indices."""
+        out = sp_arr.astype(np.float64).copy()
+        n = len(out)
+        diffs = np.abs(np.diff(sp_arr))
+        chg_idx = [int(k + 1) for k in np.flatnonzero(diffs > 1e-6)]
+        step_onsets: list[int] = []
+        for idx_pos, k in enumerate(chg_idx):
+            v_pre = float(sp_arr[k - 1])
+            v_post = float(sp_arr[k])
+            if abs(v_post - v_pre) >= 1.95:
+                step_onsets.append(k)
+            nxt_k = chg_idx[idx_pos + 1] if (idx_pos + 1) < len(chg_idx) else n
+            rmp = min(max(1, nxt_k - k - 2), int(rng.integers(ramp_range[0], ramp_range[1] + 1)))
+            if rmp > 1:
+                out[k : k + rmp] = v_pre + _cosine_ramp(rmp) * (v_post - v_pre)
+        return out, step_onsets
 
     def _build_discrete_schedule(self, rng_sched: np.random.Generator) -> dict[str, object]:
-        """Build macro segments and embedded R4a/R4b Poisson events over [0, total_min)."""
+        """Build multi-axis discrete feeder tier schedule, causal M3 overflow, and wake-aware R4a/R4b regimes."""
         dc = self.dcfg
         T = self.total_min
-        pre_warm = 2880  # 48h pre-warm so [0, T) is strictly in stationary semi-Markov equilibrium
+        pre_warm = 2880  # 48h pre-warm so [0, T) is strictly in stationary equilibrium
         T_ext = T + pre_warm
 
-        # 1. Stationary initial draw and semi-Markov macro segments on [0, T_ext)
-        cur_macro = int(rng_sched.choice([1, 2, 3], p=[0.670, 0.174, 0.156]))
+        # 1. Stationary semi-Markov throughput campaigns on [0, T_ext) (no direct Low <-> High cliff!)
+        cur_macro = int(rng_sched.choice([1, 2, 3], p=[0.660, 0.180, 0.160]))
         ext_segments: list[tuple[int, int, int]] = []
         t = 0
         while t < T_ext:
@@ -2099,87 +2204,264 @@ class RegimeWeekGenerator:
             probs = self.MACRO_JUMP_MATRIX[cur_macro - 1]
             cur_macro = int(rng_sched.choice([1, 2, 3], p=probs))
 
-        # Slice macro segments onto [0, T), merging tiny (<90m) boundary-clipped edge fragments
-        macro_segments: list[tuple[int, int, int]] = []
-        for s0, s1, mid in ext_segments:
-            if s1 <= pre_warm or s0 >= pre_warm + T:
-                continue
-            c0 = max(0, s0 - pre_warm)
-            c1 = min(T, s1 - pre_warm)
-            if c1 > c0:
-                macro_segments.append((c0, c1, mid))
-        if len(macro_segments) >= 2 and (macro_segments[-1][1] - macro_segments[-1][0]) < 90:
-            prev_s0, _, prev_mid = macro_segments[-2]
-            macro_segments[-2] = (prev_s0, T, prev_mid)
-            macro_segments.pop()
+        # 2. Populate empirical discrete feeder tiers (M1_sp, M2_sp) with intra-campaign single-feeder steps
+        m1_ext = np.zeros(T_ext, dtype=np.float64)
+        m2_ext = np.zeros(T_ext, dtype=np.float64)
+        prev_pair: tuple[float, float] | None = None
+        tier_lo, tier_hi = dc.v22_calcine_tier_hold_min_range
+        stg_lo, stg_hi = dc.v22_feeder_stagger_min_range
 
-        macro_arr = np.ones(T, dtype=np.int32)
+        for s0, s1, mid in ext_segments:
+            cur_pair = self._sample_band_pair(rng_sched, mid, prev_pair, prefer_single_feeder=False)
+            tc = s0
+            first_sub = True
+            while tc < s1:
+                sub_dur = int(rng_sched.integers(tier_lo, tier_hi + 1))
+                te = min(s1, tc + sub_dur)
+                if (s1 - te) < 95:
+                    te = s1
+                if not first_sub:
+                    single_only = float(rng_sched.random()) < 0.76
+                    cur_pair = self._sample_band_pair(rng_sched, mid, prev_pair, prefer_single_feeder=single_only)
+                m1_ext[tc:te] = cur_pair[0]
+                m2_ext[tc:te] = cur_pair[1]
+                # Occasional +-0.4 t/h fine belt-setpoint trim inside long plateaus (matches real DCS & V3)
+                if (te - tc) > 250 and float(rng_sched.random()) < 0.14:
+                    ts0 = tc + int(rng_sched.integers(65, max(70, (te - tc) - 95)))
+                    ts1 = min(te - 25, ts0 + int(rng_sched.integers(60, 130)))
+                    if ts1 > ts0 + 30:
+                        d_trim = float(rng_sched.choice([-0.4, 0.4]))
+                        if float(rng_sched.random()) < 0.5:
+                            if 36.8 < (cur_pair[0] + d_trim + cur_pair[1]) < 49.7 or mid != 1:
+                                m1_ext[ts0:ts1] = cur_pair[0] + d_trim
+                        else:
+                            if 36.8 < (cur_pair[0] + cur_pair[1] + d_trim) < 49.7 or mid != 1:
+                                m2_ext[ts0:ts1] = cur_pair[1] + d_trim
+                prev_pair = cur_pair
+                first_sub = False
+                tc = te
+
+        # 3. Enforce asynchronous single-feeder stepping: M1 and M2 NEVER jump at the same timestamp,
+        #    and any single-feeder step > 6.0 t/h splits into a two-step 5 t/h staircase!
+        both_chg = np.flatnonzero((np.abs(np.diff(m1_ext)) > 0.45) & (np.abs(np.diff(m2_ext)) > 0.45)) + 1
+        for idx_b, k in enumerate(both_chg):
+            m1_a, m1_b = float(m1_ext[k - 1]), float(m1_ext[k])
+            m2_a, m2_b = float(m2_ext[k - 1]), float(m2_ext[k])
+            # Measure available steady plateau after k
+            k_lim = k + 1
+            while k_lim < T_ext and abs(m1_ext[k_lim] - m1_b) < 1e-6 and abs(m2_ext[k_lim] - m2_b) < 1e-6:
+                k_lim += 1
+            avail = k_lim - k
+            if avail > stg_lo + 25:
+                stg = min(avail - 25, int(rng_sched.integers(stg_lo, stg_hi + 1)))
+                # Choose which feeder moves first so intermediate sum bridges smoothly through nominal band
+                sum_m1_first = m1_b + m2_a
+                sum_m2_first = m1_a + m2_b
+                m1_in_r1 = 36.8 < sum_m1_first < 49.8
+                m2_in_r1 = 36.8 < sum_m2_first < 49.8
+                if m1_in_r1 and not m2_in_r1:
+                    delay_m2 = True
+                elif m2_in_r1 and not m1_in_r1:
+                    delay_m2 = False
+                else:
+                    delay_m2 = bool(int(rng_sched.integers(0, 2)) == 0)
+                if delay_m2:
+                    m2_ext[k : k + stg] = m2_a
+                else:
+                    m1_ext[k : k + stg] = m1_a
+
+        for arr_f in (m1_ext, m2_ext):
+            big_jumps = np.flatnonzero(np.abs(np.diff(arr_f)) > 6.1) + 1
+            for k in big_jumps:
+                va, vb = float(arr_f[k - 1]), float(arr_f[k])
+                if abs(vb - va) <= 6.1:
+                    continue
+                k_lim = k + 1
+                while k_lim < T_ext and abs(arr_f[k_lim] - vb) < 1e-6:
+                    k_lim += 1
+                if (k_lim - k) > 85:
+                    stg_half = min(k_lim - 35, int(rng_sched.integers(42, 76)))
+                    vmid = float(round(0.5 * (va + vb)))
+                    arr_f[k : k + stg_half] = vmid
+
+        # 4. Physical load-band classification & causal M3 capacity-overflow schedule (M1+M2 >= 50 -> M3 > 0)
+        m12_ext = m1_ext + m2_ext
+        thr_hi = float(dc.v22_m3_overflow_threshold_th)
+        macro_ext = np.ones(T_ext, dtype=np.int32)
+        macro_ext[m12_ext <= 36.5] = 2
+        macro_ext[m12_ext >= thr_hi] = 3
+
+        # Merge any short (<35m) intermediate sliver into neighboring macro band
+        idx_scan = 0
+        while idx_scan < T_ext:
+            j_scan = idx_scan + 1
+            while j_scan < T_ext and macro_ext[j_scan] == macro_ext[idx_scan]:
+                j_scan += 1
+            if (j_scan - idx_scan) < 35 and idx_scan > 0:
+                macro_ext[idx_scan:j_scan] = macro_ext[idx_scan - 1]
+            idx_scan = j_scan
+
+        m3_ext = np.zeros(T_ext, dtype=np.float64)
+        m3_h_lo, m3_h_hi = dc.v22_m3_overflow_hold_min_range
+        t = 0
+        while t < T_ext:
+            is_hi = bool(m12_ext[t] >= thr_hi)
+            seg_end = t + 1
+            while seg_end < T_ext and (bool(m12_ext[seg_end] >= thr_hi) == is_hi):
+                seg_end += 1
+
+            if is_hi:
+                # Stagger 3# feeder start/stop by 16-36 min relative to M1/M2 steps (zero simultaneous 2-feeder jump!)
+                dur_hi = seg_end - t
+                stg_in = int(rng_sched.integers(16, 36)) if (t > 0 and dur_hi > 110) else 0
+                stg_out = int(rng_sched.integers(15, 32)) if (seg_end < T_ext and dur_hi > 140) else 0
+                tc = t + stg_in
+                te_lim = seg_end - stg_out
+                while tc < te_lim:
+                    hd = int(rng_sched.integers(m3_h_lo, m3_h_hi + 1))
+                    te = min(te_lim, tc + hd)
+                    if (te_lim - te) < 55:
+                        te = te_lim
+                    m12_loc = float(np.mean(m12_ext[tc:te]))
+                    if m12_loc >= 53.2:
+                        val_m3 = float(rng_sched.choice([10.0, 12.0], p=[0.44, 0.56]))
+                    elif m12_loc >= 51.2:
+                        val_m3 = float(rng_sched.choice([5.0, 7.0, 10.0, 12.0], p=[0.18, 0.34, 0.34, 0.14]))
+                    else:
+                        val_m3 = float(rng_sched.choice([2.0, 5.0, 7.0, 10.0], p=[0.22, 0.40, 0.26, 0.12]))
+                    m3_ext[tc:te] = val_m3
+                    tc = te
+            else:
+                tc = t
+                while tc < seg_end:
+                    hd = int(rng_sched.integers(140, 320))
+                    te = min(seg_end, tc + hd)
+                    m12_loc = float(np.mean(m12_ext[tc:te]))
+                    if (
+                        m12_loc >= 44.5
+                        and (te - tc) >= 75
+                        and float(rng_sched.random()) < float(dc.v22_m3_shoulder_prob)
+                    ):
+                        t_sh0 = tc + 20 if tc == t and t > 0 else tc
+                        t_sh1 = te - 20 if te == seg_end and seg_end < T_ext else te
+                        if t_sh1 - t_sh0 >= 55:
+                            m3_ext[t_sh0:t_sh1] = float(rng_sched.choice([2.0, 5.0], p=[0.55, 0.45]))
+                    tc = te
+            t = seg_end
+
+        # Slice onto [0, T) after 48h pre-warm
+        m1_sp = m1_ext[pre_warm : pre_warm + T].copy()
+        m2_sp = m2_ext[pre_warm : pre_warm + T].copy()
+        m3_sp = m3_ext[pre_warm : pre_warm + T].copy()
+        macro_arr = macro_ext[pre_warm : pre_warm + T].copy()
+
         boundary_guard = np.zeros(T, dtype=np.bool_)
-        for idx_s, (s0, s1, mid) in enumerate(macro_segments):
-            macro_arr[s0:s1] = mid
-            if idx_s > 0:
-                boundary_guard[max(0, s0 - 40) : min(T, s0 + 40)] = True
+        macro_flips = np.flatnonzero(np.diff(macro_arr) != 0) + 1
+        for s0 in macro_flips:
+            boundary_guard[max(0, int(s0) - 32) : min(T, int(s0) + 32)] = True
 
         regime_arr = macro_arr.copy()
+        iso_shift_mask = np.zeros(T, dtype=np.bool_)
+        iso_wake_mask = np.zeros(T, dtype=np.bool_)
+        fmix_off_mask = np.zeros(T, dtype=np.bool_)
+        fmix_wake_mask = np.zeros(T, dtype=np.bool_)
 
-        # 2. Cox / Zero-Inflated Poisson R4b (mixed-liquor pump-off, target ~7.0% overall, dwell 90-210m)
-        #    40% of weeks are pump-trouble-free (0 R4b); remaining 60% carry 1/0.60x intensity -> exact 7.0% overall!
-        r4b_events: list[tuple[int, int]] = []
+        # 5. Cox / Zero-Inflated Poisson R4b: Mixed-Liquor Pump-Off + 95-min Post-Restart Wake (~7.0% overall)
+        wake_4b = int(dc.v22_r4b_wake_min)
+        r4b_events: list[tuple[int, int, int]] = []
         if float(rng_sched.random()) >= 0.40:
-            mean_gap_4b = 940.0
-            t_cur = int(rng_sched.exponential(mean_gap_4b * 0.65))
-            while t_cur < T - 100:
-                dur_4b = int(rng_sched.integers(dc.v22_r4b_hold_min_range[0], dc.v22_r4b_hold_min_range[1] + 1))
-                cand_s = t_cur
+            mean_gap_4b = 1140.0
+            t_cur = int(rng_sched.exponential(mean_gap_4b * 0.62))
+            while t_cur < T - 165:
+                dur_phys = int(
+                    rng_sched.integers(dc.v22_r4b_phys_hold_min_range[0], dc.v22_r4b_phys_hold_min_range[1] + 1)
+                )
                 for shift in (0, 45, -45, 85):
-                    cs = cand_s + shift
-                    ce = cs + dur_4b
-                    if 20 <= cs and ce <= T - 20 and not np.any(boundary_guard[cs:ce]):
-                        if not np.any(regime_arr[max(0, cs - 60) : min(T, ce + 60)] != macro_arr[max(0, cs - 60) : min(T, ce + 60)]):
-                            regime_arr[cs:ce] = 5
-                            r4b_events.append((cs, ce))
-                            t_cur = ce
+                    cs = t_cur + shift
+                    ce_phys = cs + dur_phys
+                    ce_wake = min(T, ce_phys + wake_4b)
+                    if 20 <= cs and ce_phys <= T - 35 and (ce_wake - cs) >= 60 and not np.any(boundary_guard[cs:ce_wake]):
+                        chk0, chk1 = max(0, cs - 45), min(T, ce_wake + 45)
+                        if np.all(regime_arr[chk0:chk1] == macro_arr[chk0:chk1]):
+                            regime_arr[cs:ce_wake] = 5
+                            fmix_off_mask[cs:ce_phys] = True
+                            fmix_wake_mask[ce_phys:ce_wake] = True
+                            r4b_events.append((cs, ce_phys, ce_wake))
+                            t_cur = ce_wake
                             break
-                t_cur += 180 + int(rng_sched.exponential(mean_gap_4b))
+                t_cur += 160 + int(rng_sched.exponential(mean_gap_4b))
 
-        # 3. Cox / Zero-Inflated Poisson R4a (iso-total cross-tank shift into M3, target ~8.0% overall, dwell 270-510m)
-        #    42% of weeks have zero cross-tank feeder shifts; remaining 58% carry ~1/0.58x intensity -> exact 8.0% overall!
-        r4a_events: list[tuple[int, int]] = []
+        # 6. Cox / Zero-Inflated Poisson R4a: Iso-Total Cross-Tank Shift + 105-min Post-Return Wake (~8.0% overall)
+        wake_4a = int(dc.v22_r4a_wake_min)
+        r4a_tiers = np.asarray(dc.v22_r4a_tiers_th, dtype=np.float64)
+        r4a_events: list[tuple[int, int, int, float, float]] = []
         if float(rng_sched.random()) >= 0.42:
-            mean_elig_gap_4a = 860.0
-            elig_wait = int(rng_sched.exponential(mean_elig_gap_4a * 0.58))
+            mean_elig_gap_4a = 1045.0
+            elig_wait = int(rng_sched.exponential(mean_elig_gap_4a * 0.56))
             pos = 25
-            while pos < T - 280:
-                while pos < T - 280 and elig_wait > 0:
+            while pos < T - 290:
+                while pos < T - 290 and elig_wait > 0:
                     if macro_arr[pos] in (1, 2) and regime_arr[pos] == macro_arr[pos] and not boundary_guard[pos]:
                         elig_wait -= 1
                     pos += 1
-                if pos >= T - 280:
+                if pos >= T - 290:
                     break
-                dur_4a = int(rng_sched.integers(dc.v22_r4a_hold_min_range[0], dc.v22_r4a_hold_min_range[1] + 1))
+                dur_phys = int(
+                    rng_sched.integers(dc.v22_r4a_phys_hold_min_range[0], dc.v22_r4a_phys_hold_min_range[1] + 1)
+                )
                 placed = False
                 for scan in range(0, 180, 15):
                     cs = pos + scan
-                    ce = cs + dur_4a
-                    if ce > T - 25:
+                    ce_phys = cs + dur_phys
+                    ce_wake = min(T, ce_phys + wake_4a)
+                    if ce_phys > T - 40:
                         break
-                    host_ok = np.all((macro_arr[cs:ce] == 1) | (macro_arr[cs:ce] == 2))
-                    bdy_ok = not np.any(boundary_guard[cs:ce])
-                    free_ok = np.all(regime_arr[max(0, cs - 55) : min(T, ce + 55)] == macro_arr[max(0, cs - 55) : min(T, ce + 55)])
-                    if host_ok and bdy_ok and free_ok:
-                        regime_arr[cs:ce] = 4
-                        r4a_events.append((cs, ce))
-                        pos = ce + 140
-                        placed = True
-                        break
+                    host_ok = np.all((macro_arr[cs:ce_wake] == 1) | (macro_arr[cs:ce_wake] == 2))
+                    bdy_ok = not np.any(boundary_guard[cs:ce_wake])
+                    chk0, chk1 = max(0, cs - 45), min(T, ce_wake + 45)
+                    free_ok = np.all(regime_arr[chk0:chk1] == macro_arr[chk0:chk1])
+                    m3_free = np.all(m3_sp[max(0, cs - 20) : min(T, ce_phys + 20)] == 0.0)
+                    if host_ok and bdy_ok and free_ok and m3_free:
+                        # Hold discrete M1/M2 tier constant across [cs, ce_phys) so iso-total transfer is exact,
+                        # while continuous belt ripples stay 100% live in reset()!
+                        m1_hold = float(m1_sp[cs])
+                        m2_hold = float(m2_sp[cs])
+                        # Pick feasible discrete dm3 tier and transfer mode (single-tank 1#->3#, 2#->3#, or split)
+                        valid_modes: list[tuple[float, float]] = []
+                        for cand_dm in r4a_tiers:
+                            dm_v = float(cand_dm)
+                            if m1_hold - dm_v >= 11.4:
+                                valid_modes.append((dm_v, 1.0))
+                            if m2_hold - dm_v >= 8.4:
+                                valid_modes.append((dm_v, 0.0))
+                            a_sp = float(rng_sched.uniform(0.52, 0.62))
+                            if (m1_hold - a_sp * dm_v >= 11.4) and (m2_hold - (1.0 - a_sp) * dm_v >= 8.4):
+                                valid_modes.append((dm_v, a_sp))
+                        if valid_modes:
+                            dm3_pick, alpha_pick = valid_modes[int(rng_sched.integers(0, len(valid_modes)))]
+                            m1_sp[cs:ce_phys] = m1_hold
+                            m2_sp[cs:ce_phys] = m2_hold
+                            regime_arr[cs:ce_wake] = 4
+                            iso_shift_mask[cs:ce_phys] = True
+                            iso_wake_mask[ce_phys:ce_wake] = True
+                            r4a_events.append((cs, ce_phys, ce_wake, dm3_pick, alpha_pick))
+                            pos = ce_wake + 110
+                            placed = True
+                            break
                 if not placed:
-                    pos += 90
+                    pos += 85
                 elig_wait = int(rng_sched.exponential(mean_elig_gap_4a))
 
         return {
-            "macro_segments": macro_segments,
+            "m1_sp": m1_sp,
+            "m2_sp": m2_sp,
+            "m3_sp": m3_sp,
             "macro_arr": macro_arr,
             "regime_arr": regime_arr,
+            "iso_shift_mask": iso_shift_mask,
+            "iso_wake_mask": iso_wake_mask,
+            "fmix_off_mask": fmix_off_mask,
+            "fmix_wake_mask": fmix_wake_mask,
             "r4a_events": r4a_events,
             "r4b_events": r4b_events,
         }
@@ -2222,162 +2504,39 @@ class RegimeWeekGenerator:
         cut_min = min(max(0, T - 140), int(dc.v21_cut_head_minutes))
         horizon_min = min(T - cut_min, 7200)
 
-        macro_segments: list[tuple[int, int, int]] = sched["macro_segments"]  # type: ignore[assignment]
+        m1_sp: np.ndarray = sched["m1_sp"]  # type: ignore[assignment]
+        m2_sp: np.ndarray = sched["m2_sp"]  # type: ignore[assignment]
+        m3_sp: np.ndarray = sched["m3_sp"]  # type: ignore[assignment]
         macro_arr: np.ndarray = sched["macro_arr"]  # type: ignore[assignment]
         regime_arr: np.ndarray = sched["regime_arr"]  # type: ignore[assignment]
-        r4a_events: list[tuple[int, int]] = sched["r4a_events"]  # type: ignore[assignment]
-        r4b_events: list[tuple[int, int]] = sched["r4b_events"]  # type: ignore[assignment]
+        r4a_events: list[tuple[int, int, int, float, float]] = sched["r4a_events"]  # type: ignore[assignment]
+        r4b_events: list[tuple[int, int, int]] = sched["r4b_events"]  # type: ignore[assignment]
 
         self.macro_id_traj[:] = macro_arr
         self.regime_id_traj[:] = regime_arr
-        self.iso_shift_mask[:] = regime_arr == 4
-        self.fmix_off_mask[:] = regime_arr == 5
+        self.iso_shift_mask[:] = sched["iso_shift_mask"]  # type: ignore[assignment]
+        self.iso_wake_mask[:] = sched["iso_wake_mask"]  # type: ignore[assignment]
+        self.fmix_off_mask[:] = sched["fmix_off_mask"]  # type: ignore[assignment]
+        self.fmix_wake_mask[:] = sched["fmix_wake_mask"]  # type: ignore[assignment]
 
-        # 1. Continuous Solid & Liquid Base Trajectories per Macro Segment (Stream 2: rng_flows)
-        m1_base = np.zeros(T, dtype=np.float64)
-        m2_base = np.zeros(T, dtype=np.float64)
-        m3_base = np.zeros(T, dtype=np.float64)
-        fsup_base = np.zeros(T, dtype=np.float64)
-        fmix_base = np.zeros(T, dtype=np.float64)
+        # 1. Multi-Axis Asynchronous Solid & Liquid Trajectories (Stream 2: rng_flows)
+        m1_base, m1_steps = self._smooth_step_array_with_ramps(m1_sp, rng_flows, dc.v22_calcine_step_ramp_min_range)
+        m2_base, m2_steps = self._smooth_step_array_with_ramps(m2_sp, rng_flows, dc.v22_calcine_step_ramp_min_range)
+        m3_base, m3_steps = self._smooth_step_array_with_ramps(m3_sp, rng_flows, dc.v22_calcine_step_ramp_min_range)
 
-        seg_targets: list[dict[str, float]] = []
-        for _s0, _s1, mid in macro_segments:
-            b = self._macro_bands(mid)
-            # Correlated draw within cluster so (M1, M2) vary continuously every visit
-            z_com = float(rng_flows.uniform(-0.85, 0.85))
-            u1 = float(np.clip(0.5 + 0.42 * z_com + rng_flows.uniform(-0.22, 0.22), 0.03, 0.97))
-            u2 = float(np.clip(0.5 + 0.42 * z_com + rng_flows.uniform(-0.22, 0.22), 0.03, 0.97))
-            m1_t = b["m1"][0] + u1 * (b["m1"][1] - b["m1"][0])
-            m2_t = b["m2"][0] + u2 * (b["m2"][1] - b["m2"][0])
-            m3_t = 0.0 if b["m3"][1] <= 0.0 else float(rng_flows.uniform(b["m3"][0], b["m3"][1]))
-            fsup_t = float(rng_flows.uniform(b["fsup"][0] + 8.0, b["fsup"][1] - 8.0))
-            fmix_t = float(rng_flows.uniform(b["fmix"][0] + 6.0, b["fmix"][1] - 6.0))
-            seg_targets.append({"m1": m1_t, "m2": m2_t, "m3": m3_t, "fsup": fsup_t, "fmix": fmix_t})
-
-        # Populate piecewise constant targets first, then smooth async transitions & mid-plateau micro-steps
-        for idx_s, (s0, s1, mid) in enumerate(macro_segments):
-            tg = seg_targets[idx_s]
-            m1_base[s0:s1] = tg["m1"]
-            m2_base[s0:s1] = tg["m2"]
-            m3_base[s0:s1] = tg["m3"]
-
-            # Liquid sub-steps every 2.5-6h (+/-15-28 m3/h clamped to cluster band)
-            b = self._macro_bands(mid)
-            for arr_l, key_l, b_l in ((fsup_base, "fsup", b["fsup"]), (fmix_base, "fmix", b["fmix"])):
-                cur_l = tg[key_l]
-                tl = s0
-                while tl < s1:
-                    sub_h = int(rng_flows.integers(dc.v22_liq_substep_hold_min_range[0], dc.v22_liq_substep_hold_min_range[1] + 1))
-                    te_l = min(s1, tl + sub_h)
-                    arr_l[tl:te_l] = cur_l
-                    tl = te_l
-                    if tl < s1 - 25:
-                        sgn_l = 1.0 if (cur_l < 0.5 * (b_l[0] + b_l[1])) else -1.0
-                        if float(rng_flows.random()) < 0.35:
-                            sgn_l *= -1.0
-                        dl = sgn_l * float(rng_flows.uniform(*dc.v22_liq_substep_delta_m3h_range))
-                        nxt_l = float(np.clip(cur_l + dl, b_l[0], b_l[1]))
-                        rmp_l = min(s1 - tl, int(rng_flows.integers(12, 26)))
-                        if rmp_l > 1:
-                            arr_l[tl : tl + rmp_l] = cur_l + _cosine_ramp(rmp_l) * (nxt_l - cur_l)
-                            tl += rmp_l
-                        cur_l = nxt_l
-
-            # Asynchronous intra-cluster calcine feeder sub-steps every 3.5-7.5h (+/-0.9-2.0 t/h, strictly inside cluster band)
-            for arr_m, key_m, b_m, off_init, step_rng in (
-                (m1_base, "m1", b["m1"], (170, 330), (0.65, 1.35) if mid == 2 else (0.90, 2.05)),
-                (m2_base, "m2", b["m2"], (230, 410), (0.60, 1.25) if mid == 2 else (0.85, 1.85)),
-            ):
-                cur_m = tg[key_m]
-                tm = s0 + int(rng_flows.integers(off_init[0], off_init[1] + 1))
-                arr_m[s0 : min(s1, tm)] = cur_m
-                while tm < s1:
-                    if tm < s1 - 45:
-                        sgn_m = 1.0 if (cur_m < 0.5 * (b_m[0] + b_m[1])) else -1.0
-                        if float(rng_flows.random()) < 0.35:
-                            sgn_m *= -1.0
-                        dm_sub = sgn_m * float(rng_flows.uniform(step_rng[0], step_rng[1]))
-                        nxt_m = float(np.clip(cur_m + dm_sub, b_m[0] + 0.22, b_m[1] - 0.22))
-                        rmp_m = min(s1 - tm, int(rng_flows.integers(14, 26)))
-                        if rmp_m > 1:
-                            arr_m[tm : tm + rmp_m] = cur_m + _cosine_ramp(rmp_m) * (nxt_m - cur_m)
-                            tm += rmp_m
-                        cur_m = nxt_m
-                    hold_m = int(rng_flows.integers(210, 450))
-                    te_m = min(s1, tm + hold_m)
-                    arr_m[tm:te_m] = cur_m
-                    tm = te_m
-
-            if b["m3"][1] > 0.0:
-                cur_m3 = tg["m3"]
-                tm3 = s0 + int(rng_flows.integers(240, 440))
-                m3_base[s0 : min(s1, tm3)] = cur_m3
-                while tm3 < s1:
-                    if tm3 < s1 - 45:
-                        sgn_3 = 1.0 if (cur_m3 < 0.5 * (b["m3"][0] + b["m3"][1])) else -1.0
-                        if float(rng_flows.random()) < 0.35:
-                            sgn_3 *= -1.0
-                        nxt_m3 = float(
-                            np.clip(cur_m3 + sgn_3 * float(rng_flows.uniform(0.65, 1.40)), b["m3"][0] + 0.20, b["m3"][1] - 0.20)
-                        )
-                        rmp_3 = min(s1 - tm3, int(rng_flows.integers(12, 22)))
-                        if rmp_3 > 1:
-                            m3_base[tm3 : tm3 + rmp_3] = cur_m3 + _cosine_ramp(rmp_3) * (nxt_m3 - cur_m3)
-                            tm3 += rmp_3
-                        cur_m3 = nxt_m3
-                    te_3 = min(s1, tm3 + int(rng_flows.integers(260, 500)))
-                    m3_base[tm3:te_3] = cur_m3
-                    tm3 = te_3
-
-        # Smooth macro transitions (15-25m) with asynchronous M1/M2 offset (5-25m)
-        for idx_s in range(1, len(macro_segments)):
-            s0, s1, _mid = macro_segments[idx_s]
-            prev_s0 = macro_segments[idx_s - 1][0]
-            rmp_mac = int(rng_flows.integers(dc.v22_macro_ramp_min_range[0], dc.v22_macro_ramp_min_range[1] + 1))
-            off_m2 = int(rng_flows.choice([-1, 1])) * int(
-                rng_flows.integers(dc.v22_m12_async_offset_min_range[0], dc.v22_m12_async_offset_min_range[1] + 1)
-            )
-            # Smooth M1, M3, Fsup, Fmix around s0
-            for arr_c, off_c in ((m1_base, 0), (m2_base, off_m2), (m3_base, 0), (fsup_base, 4), (fmix_base, -4)):
-                tc = int(np.clip(s0 + off_c, prev_s0 + 15, s1 - rmp_mac - 10))
-                v_pre = float(arr_c[max(0, s0 - 1)])
-                v_post = float(arr_c[min(T - 1, s0 + max(1, off_m2) + 30)])
-                if tc < s0:
-                    arr_c[tc:s0] = v_pre
-                elif tc > s0:
-                    arr_c[s0:tc] = v_pre
-                end_rc = min(T, tc + rmp_mac)
-                if end_rc > tc:
-                    arr_c[tc:end_rc] = v_pre + _cosine_ramp(end_rc - tc) * (v_post - v_pre)
-
-        # Add gentle C^1 liquid & feeder ripples
-        fsup_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=45.0, tau_smooth_min=15.0, sigma=2.8, bounds=(-5.5, 5.5))
-        fmix_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=45.0, tau_smooth_min=15.0, sigma=2.0, bounds=(-4.0, 4.0))
-        m1_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=48.0, tau_smooth_min=16.0, sigma=0.26, bounds=(-0.60, 0.60))
-        m2_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=48.0, tau_smooth_min=16.0, sigma=0.22, bounds=(-0.50, 0.50))
+        # Continuous C^1 feeder belt micro-ripples (preserved live even across R4a!)
+        m1_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=46.0, tau_smooth_min=15.0, sigma=0.24, bounds=(-0.55, 0.55))
+        m2_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=46.0, tau_smooth_min=15.0, sigma=0.20, bounds=(-0.45, 0.45))
+        m3_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=42.0, tau_smooth_min=14.0, sigma=0.10, bounds=(-0.22, 0.22))
         m1_g = m1_base + m1_rip
         m2_g = m2_base + m2_rip
         m3_g = m3_base.copy()
-        fsup_g = np.clip(fsup_base + fsup_rip, 185.0, 395.0)
-        fmix_g = np.clip(fmix_base + fmix_rip, 65.0, 185.0)
 
-        # Embed R4a: Iso-Total Cross-Tank Shift (total calcine strictly conserved across R4a, ramp 8-12m)
-        for cs, ce in r4a_events:
-            dm3 = float(rng_flows.uniform(*dc.v22_r4a_m3_bounds_th))
+        # Overlay R4a iso-total cross-tank transfer WITHOUT freezing live belt ripples!
+        for cs, ce_phys, _ce_wake, dm3, alpha_cut in r4a_events:
             rmp_in = int(rng_flows.integers(dc.v22_r4a_ramp_min_range[0], dc.v22_r4a_ramp_min_range[1] + 1))
             rmp_out = int(rng_flows.integers(dc.v22_r4a_ramp_min_range[0], dc.v22_r4a_ramp_min_range[1] + 1))
-            dur_ev = ce - cs
-            # Hold pre-shift total calcine steady during R4a so M_tot = M1 + M2 + M3 is strictly iso-total
-            m1_entry = float(m1_g[max(0, cs - 1)])
-            m2_entry = float(m2_g[max(0, cs - 1)])
-            m1_g[cs:ce] = m1_entry
-            m2_g[cs:ce] = m2_entry
-            if ce < T - 12:
-                m1_post = float(m1_g[ce + 12])
-                m2_post = float(m2_g[ce + 12])
-                w_re = _cosine_ramp(12)
-                m1_g[ce : ce + 12] = m1_entry + w_re * (m1_post - m1_entry)
-                m2_g[ce : ce + 12] = m2_entry + w_re * (m2_post - m2_entry)
+            dur_ev = ce_phys - cs
             env = np.ones(dur_ev, dtype=np.float64)
             ri = min(dur_ev // 2, rmp_in)
             ro = min(dur_ev // 2, rmp_out)
@@ -2385,21 +2544,84 @@ class RegimeWeekGenerator:
                 env[:ri] = _cosine_ramp(ri)
             if ro > 0:
                 env[-ro:] = 1.0 - _cosine_ramp(ro)
-            alpha_cut = float(rng_flows.uniform(0.50, 0.60))
-            min_m1_seg = float(np.min(m1_g[cs:ce]))
-            if min_m1_seg - alpha_cut * dm3 < 11.2:
-                alpha_cut = max(0.35, (min_m1_seg - 11.2) / max(dm3, 1e-6))
             delta_m = dm3 * env
-            m1_g[cs:ce] -= alpha_cut * delta_m
-            m2_g[cs:ce] -= (1.0 - alpha_cut) * delta_m
-            m3_g[cs:ce] += delta_m
+            m1_g[cs:ce_phys] -= alpha_cut * delta_m
+            m2_g[cs:ce_phys] -= (1.0 - alpha_cut) * delta_m
+            m3_g[cs:ce_phys] += delta_m
 
-        # Embed R4b: Mixed-Liquor Pump-Off (Fmix -> 0, Fsup -> [330, 378], ramp 3-6m)
-        for cs, ce in r4b_events:
-            fsup_surge_tgt = float(rng_flows.uniform(*dc.v22_r4b_fsup_bounds_m3h))
+        active_m3 = m3_g > 0.45
+        m3_g[active_m3] = np.maximum(0.25, m3_g[active_m3] + m3_rip[active_m3])
+        m1_g = np.maximum(10.2, m1_g)
+        m2_g = np.maximum(7.2, m2_g)
+        m_tot_approx = m1_g + m2_g + m3_g
+
+        # Independent asynchronous Acid Supernatant axis `Fsup` (3.0-7.3h holds, decoupled from calcine clocks!)
+        fsup_base = np.zeros(T, dtype=np.float64)
+        fs_lo, fs_hi = dc.v22_fsup_async_bounds_m3h
+        fsh_lo, fsh_hi = dc.v22_fsup_async_hold_min_range
+        fsup_steps: list[int] = []
+        tl = 0
+        first_fs = int(rng_flows.integers(45, 260))
+        cur_fs = float(
+            np.clip(
+                292.0 + dc.v22_fsup_load_coupling * (float(np.mean(m_tot_approx[:first_fs])) - 43.0) + rng_flows.normal(0.0, 22.0),
+                fs_lo + 6.0,
+                fs_hi - 6.0,
+            )
+        )
+        fsup_base[: min(T, first_fs)] = cur_fs
+        tl = min(T, first_fs)
+        while tl < T:
+            hd_fs = int(rng_flows.integers(fsh_lo, fsh_hi + 1))
+            te_fs = min(T, tl + hd_fs)
+            m_loc = float(np.mean(m_tot_approx[tl:te_fs]))
+            center_fs = 292.0 + dc.v22_fsup_load_coupling * (m_loc - 43.0)
+            nxt_fs = float(np.clip(rng_flows.normal(center_fs, 28.0), fs_lo, fs_hi))
+            if abs(nxt_fs - cur_fs) >= 28.0:
+                fsup_steps.append(tl)
+            rmp_fs = min(te_fs - tl, int(rng_flows.integers(10, 19)))
+            if rmp_fs > 1:
+                fsup_base[tl : tl + rmp_fs] = cur_fs + _cosine_ramp(rmp_fs) * (nxt_fs - cur_fs)
+                if tl + rmp_fs < te_fs:
+                    fsup_base[tl + rmp_fs : te_fs] = nxt_fs
+            else:
+                fsup_base[tl:te_fs] = nxt_fs
+            cur_fs = nxt_fs
+            tl = te_fs
+
+        # Independent asynchronous Mixed-Liquor axis `Fmix` (2.8-6.8h holds, decoupled from calcine & Fsup clocks!)
+        fmix_base = np.zeros(T, dtype=np.float64)
+        fm_lo, fm_hi = dc.v22_fmix_async_bounds_m3h
+        fmh_lo, fmh_hi = dc.v22_fmix_async_hold_min_range
+        tl = 0
+        first_fm = int(rng_flows.integers(35, 235))
+        cur_fm = float(np.clip(rng_flows.normal(136.0, 25.0), fm_lo + 5.0, fm_hi - 5.0))
+        fmix_base[: min(T, first_fm)] = cur_fm
+        tl = min(T, first_fm)
+        while tl < T:
+            hd_fm = int(rng_flows.integers(fmh_lo, fmh_hi + 1))
+            te_fm = min(T, tl + hd_fm)
+            nxt_fm = float(np.clip(rng_flows.normal(136.0, 30.0), fm_lo, fm_hi))
+            rmp_fm = min(te_fm - tl, int(rng_flows.integers(10, 19)))
+            if rmp_fm > 1:
+                fmix_base[tl : tl + rmp_fm] = cur_fm + _cosine_ramp(rmp_fm) * (nxt_fm - cur_fm)
+                if tl + rmp_fm < te_fm:
+                    fmix_base[tl + rmp_fm : te_fm] = nxt_fm
+            else:
+                fmix_base[tl:te_fm] = nxt_fm
+            cur_fm = nxt_fm
+            tl = te_fm
+
+        fsup_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=45.0, tau_smooth_min=15.0, sigma=2.6, bounds=(-5.2, 5.2))
+        fmix_rip = smooth_second_order_drift(rng_flows, T, tau_ou_min=45.0, tau_smooth_min=15.0, sigma=2.0, bounds=(-4.0, 4.0))
+        fsup_g = np.clip(fsup_base + fsup_rip, 195.0, 398.0)
+        fmix_g = np.clip(fmix_base + fmix_rip, 68.0, 205.0)
+
+        # Embed physical R4b Mixed-Liquor Pump-Off (`Fmix -> 0` over 3-6m; lagged asynchronous tank-level Fsup trim)
+        for cs, ce_phys, _ce_wake in r4b_events:
             rmp_dn = int(rng_flows.integers(dc.v22_r4b_ramp_min_range[0], dc.v22_r4b_ramp_min_range[1] + 1))
             rmp_up = int(rng_flows.integers(dc.v22_r4b_ramp_min_range[0], dc.v22_r4b_ramp_min_range[1] + 1))
-            dur_ev = ce - cs
+            dur_ev = ce_phys - cs
             env = np.ones(dur_ev, dtype=np.float64)
             ri = min(dur_ev // 2, rmp_dn)
             ro = min(dur_ev // 2, rmp_up)
@@ -2407,8 +2629,23 @@ class RegimeWeekGenerator:
                 env[:ri] = _cosine_ramp(ri)
             if ro > 0:
                 env[-ro:] = 1.0 - _cosine_ramp(ro)
-            fmix_g[cs:ce] = (1.0 - env) * fmix_g[cs:ce]
-            fsup_g[cs:ce] = (1.0 - env) * fsup_g[cs:ce] + env * fsup_surge_tgt
+            fmix_g[cs:ce_phys] = (1.0 - env) * fmix_g[cs:ce_phys]
+
+            # Lagged downstream level compensation on Fsup (10-24m after pump-off, only if Fsup has headroom)
+            lag_fs = int(rng_flows.integers(10, 25))
+            cs_fs = min(T - 15, cs + lag_fs)
+            ce_fs = min(T, ce_phys + int(rng_flows.integers(8, 22)))
+            if ce_fs - cs_fs >= 24 and float(np.mean(fsup_g[cs_fs:ce_fs])) < 342.0:
+                d_fs_comp = float(rng_flows.uniform(22.0, 48.0))
+                dur_fc = ce_fs - cs_fs
+                env_fc = np.ones(dur_fc, dtype=np.float64)
+                r_fc = min(dur_fc // 2, int(rng_flows.integers(10, 18)))
+                if r_fc > 0:
+                    env_fc[:r_fc] = _cosine_ramp(r_fc)
+                    env_fc[-r_fc:] = 1.0 - _cosine_ramp(r_fc)
+                fsup_g[cs_fs:ce_fs] = np.clip(fsup_g[cs_fs:ce_fs] + d_fs_comp * env_fc, 195.0, 398.0)
+                if d_fs_comp >= 28.0:
+                    fsup_steps.append(cs_fs)
 
         self._m1_traj[:] = m1_g
         self._m2_traj[:] = m2_g
@@ -2464,8 +2701,9 @@ class RegimeWeekGenerator:
         self.mins_since_switch_traj[:] = mins_since
 
         # 3. Secondary Disturbances (Stream 4: rng_sec — controlled cleanly by enable_secondary_disturbances)
+        csup_sw: list[int] = []
         if dc.enable_secondary_disturbances:
-            csup_b, _ = _generate_batch_channel_with_switches(
+            csup_b, csup_sw = _generate_batch_channel_with_switches(
                 rng_sec, T, dc.v22_sec_csup_bounds_gl, (540, 1200), (20, 40)
             )
             csup_w = smooth_second_order_drift(rng_sec, T, tau_ou_min=180.0, tau_smooth_min=40.0, sigma=0.85, bounds=(-1.8, 1.8))
@@ -2507,6 +2745,44 @@ class RegimeWeekGenerator:
             self._fe3_traj.fill(pc.fe3_sup_gl)
 
         self._aacid_traj.fill(pc.alpha_acid_nom)
+
+        # 4. 4-Bit Hydraulic Settling-Wake Bitmask (`regime_flag_traj`)
+        #    bit 0 (1): high_load_level (M1_sp + M2_sp >= 50 t/h)
+        #    bit 1 (2): iso_shift_and_wake ([cs, ce_phys + 105m])
+        #    bit 2 (4): hidden_comp_transient (Cf +115m, beta_sol / Csup +105m)
+        #    bit 3 (8): feed_step_transient (M1/M2/M3 tier step +95m, Fsup >=28 jump +95m, Fmix stop/restart +95m)
+        rflags = np.zeros(T, dtype=np.int32)
+        rflags[(m1_sp + m2_sp) >= float(dc.v22_m3_overflow_threshold_th)] |= 1
+        rflags[self.iso_shift_mask | self.iso_wake_mask] |= 2
+
+        w_cf = int(dc.v22_hidden_cf_wake_min)
+        w_comp = int(dc.v22_hidden_comp_wake_min)
+        w_feed = int(dc.v22_feed_step_wake_min)
+        for sw in cf_sw:
+            k0 = max(1, int(sw))
+            k1 = min(T - 1, k0 + 45)
+            if abs(float(cf_base[k1]) - float(cf_base[k0 - 1])) >= 6.5:
+                rflags[k0 : min(T, k0 + w_cf)] |= 4
+        for sw in beta_sw:
+            k0 = max(1, int(sw))
+            k1 = min(T - 1, k0 + 45)
+            if abs(float(beta_base[k1]) - float(beta_base[k0 - 1])) >= 0.015:
+                rflags[k0 : min(T, k0 + w_comp)] |= 4
+        for sw in csup_sw:
+            k0 = max(1, int(sw))
+            k1 = min(T - 1, k0 + 42)
+            if abs(float(self._csup_traj[k1]) - float(self._csup_traj[k0 - 1])) >= 2.0:
+                rflags[k0 : min(T, k0 + w_comp)] |= 4
+
+        for k_st in (*m1_steps, *m2_steps, *m3_steps, *fsup_steps):
+            rflags[int(k_st) : min(T, int(k_st) + w_feed)] |= 8
+        for cs, ce_phys, _ce_wake in r4b_events:
+            rflags[int(cs) : min(T, int(cs) + w_feed)] |= 8
+            rflags[int(ce_phys) : min(T, int(ce_phys) + w_feed)] |= 8
+        for cs, ce_phys, _ce_wake, _dm3, _ac in r4a_events:
+            rflags[int(cs) : min(T, int(cs) + w_feed)] |= 8
+            rflags[int(ce_phys) : min(T, int(ce_phys) + w_feed)] |= 8
+        self.regime_flag_traj[:] = rflags
 
         # Descriptive summary over kept 120h window
         reg_kept = regime_arr[cut_min : cut_min + horizon_min]
@@ -2569,6 +2845,10 @@ class RegimeWeekGenerator:
             regime_id=int(self.regime_id_traj[k]),
             macro_regime_id=int(self.macro_id_traj[k]),
             mins_since_hidden_switch=int(self.mins_since_switch_traj[k]),
+            regime_flag=int(self.regime_flag_traj[k]),
+            iso_wake_active=bool(self.iso_wake_mask[k]),
+            fmix_off_active=bool(self.fmix_off_mask[k]),
+            fmix_wake_active=bool(self.fmix_wake_mask[k]),
         )
 
     def step(self, rng: np.random.Generator) -> ExogenousSample:

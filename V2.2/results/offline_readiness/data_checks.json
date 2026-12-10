@@ -1,0 +1,33 @@
+{
+  "dataset_sha256": "3828e280ac8f735ee989802526aa1b44f8c427e7e15015887b60a03e616386a1",
+  "n_episodes": 60,
+  "n_transitions": 86400,
+  "timeouts": 60,
+  "terminals": 0,
+  "episode_internal_next_obs_exact": true,
+  "history_window_shift_exact": true,
+  "train_fields_finite": true,
+  "decision_min": 5,
+  "obs_dim": 160,
+  "action_dim": 2,
+  "raw_role_statistics": {
+    "poor_step_lag": {
+      "n_steps": 30336,
+      "mean_reward": 0.17814381420612335,
+      "true_ph_oob_pct": 45.93552215189873
+    },
+    "medium_static_ff": {
+      "n_steps": 34560,
+      "mean_reward": 0.3431302011013031,
+      "true_ph_oob_pct": 32.30034722222222
+    },
+    "good_spatial_ff": {
+      "n_steps": 21504,
+      "mean_reward": 0.5110654830932617,
+      "true_ph_oob_pct": 20.64453125
+    }
+  },
+  "overall_true_ph_oob_pct": 34.18680555555555,
+  "min_regime_role_hours": 117.86666666666666,
+  "episode_mean_reward_vs_true_minute_oob_pearson": -0.9680212227315406
+}

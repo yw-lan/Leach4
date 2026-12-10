@@ -1,6 +1,6 @@
 {
   "dataset_file": "zhuye_v22_2d_60ep.npz",
-  "sha256": "3828e280ac8f735ee989802526aa1b44f8c427e7e15015887b60a03e616386a1",
+  "sha256": "d6afdd6b197ca8f9966c890be51dc320dfa306b681b21535d1a4cd34eb622291",
   "audit": {
     "num_transitions": 86400,
     "num_episodes": 60,
@@ -9,9 +9,9 @@
     "act_dim": 2,
     "action_min": -1.0,
     "action_max": 1.0,
-    "reward_mean": 0.32699888944625854,
+    "reward_mean": 0.3747387230396271,
     "reward_min": -1.0,
-    "reward_max": 0.9999390840530396
+    "reward_max": 0.9999693036079407
   },
   "behavior_policies": [
     "poor_step_lag",
@@ -307,108 +307,162 @@
         0.07
       ],
       "v22_r1_m1_bounds_th": [
-        20.6,
-        24.4
+        20.0,
+        26.0
       ],
       "v22_r1_m2_bounds_th": [
-        16.8,
-        20.2
+        15.0,
+        24.0
       ],
       "v22_r1_fsup_bounds_m3h": [
-        255.0,
-        318.0
+        235.0,
+        355.0
       ],
       "v22_r1_fmix_bounds_m3h": [
-        112.0,
-        158.0
+        85.0,
+        190.0
       ],
       "v22_r1_hold_min_range": [
         960,
         1800
       ],
       "v22_r2_m1_bounds_th": [
-        15.6,
-        18.4
+        16.0,
+        20.0
       ],
       "v22_r2_m2_bounds_th": [
-        12.2,
-        14.8
+        12.0,
+        16.0
       ],
       "v22_r2_fsup_bounds_m3h": [
-        198.0,
-        242.0
+        205.0,
+        295.0
       ],
       "v22_r2_fmix_bounds_m3h": [
-        74.0,
-        108.0
+        76.0,
+        165.0
       ],
       "v22_r2_hold_min_range": [
         840,
         1560
       ],
       "v22_r3_m1_bounds_th": [
-        23.2,
-        25.8
+        25.0,
+        30.0
       ],
       "v22_r3_m2_bounds_th": [
-        20.6,
-        23.4
+        25.0,
+        26.0
       ],
       "v22_r3_m3_bounds_th": [
-        7.2,
-        10.5
+        5.0,
+        12.0
       ],
       "v22_r3_fsup_bounds_m3h": [
-        295.0,
-        348.0
+        285.0,
+        388.0
       ],
       "v22_r3_fmix_bounds_m3h": [
-        130.0,
-        170.0
+        95.0,
+        198.0
       ],
       "v22_r3_hold_min_range": [
         840,
         1560
       ],
       "v22_r4a_m3_bounds_th": [
-        6.5,
-        9.8
+        5.0,
+        10.0
       ],
+      "v22_r4a_tiers_th": [
+        5.0,
+        7.0,
+        8.0,
+        10.0
+      ],
+      "v22_r4a_phys_hold_min_range": [
+        165,
+        315
+      ],
+      "v22_r4a_wake_min": 105,
       "v22_r4a_hold_min_range": [
         270,
-        510
+        420
       ],
       "v22_r4a_ramp_min_range": [
         8,
         12
       ],
       "v22_r4b_fsup_bounds_m3h": [
-        330.0,
-        378.0
+        320.0,
+        382.0
       ],
+      "v22_r4b_phys_hold_min_range": [
+        50,
+        115
+      ],
+      "v22_r4b_wake_min": 95,
       "v22_r4b_hold_min_range": [
-        90,
+        145,
         210
       ],
       "v22_r4b_ramp_min_range": [
         3,
         6
       ],
-      "v22_macro_ramp_min_range": [
-        15,
-        25
+      "v22_calcine_tier_hold_min_range": [
+        185,
+        460
       ],
-      "v22_m12_async_offset_min_range": [
-        5,
-        25
+      "v22_calcine_step_ramp_min_range": [
+        8,
+        14
       ],
-      "v22_liq_substep_hold_min_range": [
+      "v22_feeder_stagger_min_range": [
+        45,
+        105
+      ],
+      "v22_m3_overflow_threshold_th": 50.0,
+      "v22_m3_overflow_hold_min_range": [
+        115,
+        300
+      ],
+      "v22_m3_shoulder_prob": 0.065,
+      "v22_fsup_async_hold_min_range": [
         150,
+        370
+      ],
+      "v22_fsup_async_bounds_m3h": [
+        205.0,
+        388.0
+      ],
+      "v22_fsup_load_coupling": 3.6,
+      "v22_fmix_async_hold_min_range": [
+        145,
         360
       ],
+      "v22_fmix_async_bounds_m3h": [
+        76.0,
+        198.0
+      ],
+      "v22_hidden_cf_wake_min": 115,
+      "v22_hidden_comp_wake_min": 105,
+      "v22_feed_step_wake_min": 95,
+      "v22_macro_ramp_min_range": [
+        10,
+        18
+      ],
+      "v22_m12_async_offset_min_range": [
+        45,
+        105
+      ],
+      "v22_liq_substep_hold_min_range": [
+        180,
+        440
+      ],
       "v22_liq_substep_delta_m3h_range": [
-        15.0,
-        28.0
+        18.0,
+        36.0
       ],
       "v22_primary_batch_hold_min_range": [
         720,
@@ -593,5 +647,5 @@
   "version": "v2",
   "stage": "V2_2_2D",
   "unique_collect_seeds": 60,
-  "collection_wall_sec": 37.6
+  "collection_wall_sec": 44.18
 }

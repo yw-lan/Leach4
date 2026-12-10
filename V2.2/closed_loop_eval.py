@@ -30,6 +30,7 @@ from baseline_controllers import (
     MediumStaticFF2DController,
     PoorStepLag2DController,
     PureFeedforwardController,
+    SkilledManualEventFF2DController,
     SplitBaselineController,
     WorkshopBehaviorSchedulerV22,
     apply_bidirectional_valve_overflow,
@@ -73,8 +74,8 @@ def _make_baseline_ctrl(kind: str, cfg: LeachBenchmarkConfig, *, episode_seed: i
     if getattr(cfg.disturbance, "enable_v22_regime_week", False):
         if kind == "Behavior_Pool":
             return WorkshopBehaviorSchedulerV22(cfg, seed=int(episode_seed), exploration=True)
-        if kind in ("Manual_5m", "PoorStepLag_5m"):
-            return PoorStepLag2DController(cfg, crew_bias_m3h=58.4)
+        if kind in ("Manual_5m", "PoorStepLag_5m", "SkilledManualEventFF_5m"):
+            return SkilledManualEventFF2DController(cfg, crew_bias_m3h=54.0, k_m3_bias=-1.2, ff_scale=1.0)
         if kind in ("StaticFFPID_5m", "MediumStaticFF_5m"):
             return MediumStaticFF2DController(cfg, crew_bias_m3h=58.4, ff_scale=1.0)
         if kind in ("GoodSpatialFF_5m", "FeedforwardPID_5m"):
@@ -601,9 +602,9 @@ def summarize_episode_records(records: list[dict[str, Any]]) -> dict[str, float]
     else:
         w_oob = all_oob
 
-    # Strict cross-week minute-weighted regime OOB% (weeks with 0 dwell minutes contribute 0 to both num and den)
+    # Strict cross-week minute-weighted regime & wake OOB% (weeks with 0 dwell minutes contribute 0 to both num and den)
     reg_agg: dict[str, float] = {}
-    for rk in ("R1", "R2", "R3", "R4", "R4a", "R4b"):
+    for rk in ("R1", "R2", "R3", "R4", "R4a", "R4b", "Transient", "Steady", "HighLoad", "IsoWake", "HiddenWake", "FeedWake"):
         tot_m = float(sum(float(r.get(f"{rk}_min", 0.0)) for r in records))
         tot_o = float(sum(float(r.get(f"{rk}_oob_min", 0.0)) for r in records))
         reg_agg[f"{rk}_OOB_pct"] = (100.0 * tot_o / tot_m) if tot_m > 0.0 else float("nan")

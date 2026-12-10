@@ -1,0 +1,5 @@
+controller,All_OOB_pct,OAR_below30_pct,UAR_above35_pct,RMSE_325,Avg_Step_Return,Obs_Return,Mean_step_dFa_cmd,Sludge1_pct,Fa1_Share_mean,Fa2_Zero_pct,Mean_ZnEff_pct,R1_OOB_pct,R2_OOB_pct,R3_OOB_pct,R4a_OOB_pct,R4b_OOB_pct,R1_RMSE,R2_RMSE,R3_RMSE,R4a_RMSE,R4b_RMSE
+PoorStepLag_5m,55.028,18.333,36.694,0.314,0.0565,81.39,0.271,0.0,0.7592,16.528,92.98,46.98,56.84,69.16,nan,nan,0.3219,0.3088,0.3049,nan,nan
+MediumStaticFF_5m,17.653,7.111,10.542,0.1775,0.5799,835.08,0.527,0.0,0.7587,18.889,95.124,15.39,26.58,8.65,nan,nan,0.1806,0.1986,0.1303,nan,nan
+GoodSpatialFF_5m,8.25,4.528,3.722,0.1373,0.7296,1050.67,1.46,0.0,0.7409,16.0,95.296,8.83,12.47,0.52,nan,nan,0.1484,0.1517,0.0759,nan,nan
+OracleFFPID_5m,0.0,0.0,0.0,0.0334,0.9784,1408.83,1.19,0.0,0.7062,0.0,95.573,0.0,0.0,0.0,nan,nan,0.0197,0.0487,0.0265,nan,nan
