@@ -1,0 +1,20 @@
+[
+  {
+    "step": 5000,
+    "max_parameter_error": 0.0,
+    "max_command_error": 0.0,
+    "identical_zone_report": true
+  },
+  {
+    "step": 10000,
+    "max_parameter_error": 0.0,
+    "max_command_error": 0.0,
+    "identical_zone_report": true
+  },
+  {
+    "step": 15000,
+    "max_parameter_error": 0.0,
+    "max_command_error": 0.0,
+    "identical_zone_report": true
+  }
+]

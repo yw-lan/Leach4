@@ -1,0 +1,3 @@
+[TrainDone] rho00_mask_act  | BC     | 40000 steps in  92.0s | parity=2.31e-07
+[TrainDone] rho00_mask_act  | IQL    | 40000 steps in 410.1s | parity=1.79e-07
+[TrainDone] rho00_mask_act  | TD3_BC | 40000 steps in 284.6s | parity=3.63e-07

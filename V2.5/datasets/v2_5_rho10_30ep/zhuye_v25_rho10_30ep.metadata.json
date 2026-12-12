@@ -1,0 +1,678 @@
+{
+  "dataset_file": "zhuye_v25_rho10_30ep.npz",
+  "sha256": "06ecba44ae042a86707765d9aa9bc2f1c24c1ec3c900206c72f6f87a51358801",
+  "audit": {
+    "num_transitions": 43200,
+    "num_episodes": 30,
+    "episode_steps": 1440,
+    "obs_dim": 160,
+    "act_dim": 2,
+    "action_min": -0.8392620086669922,
+    "action_max": 1.0,
+    "reward_mean": 0.5681235194206238,
+    "reward_min": -0.9984380006790161,
+    "reward_max": 0.9999715685844421
+  },
+  "behavior_policies": [
+    "v25_homologous_rho1.00"
+  ],
+  "scenarios": [
+    "S1_stationary_grade",
+    "S2_acid_tank_switch",
+    "S3_multi_ou_drift",
+    "S4_compound_stress"
+  ],
+  "config_snapshot": {
+    "duration_hours": 120.0,
+    "sample_minutes": 1,
+    "history_len": 120,
+    "warm_jitter_std": 0.02,
+    "version": "v2",
+    "ablation_stage": "V2_5_2D",
+    "plant": {
+      "tank_volumes_m3": [
+        300.0,
+        300.0,
+        300.0
+      ],
+      "launder_delay_min": 2.0,
+      "ode_substeps": 6,
+      "fa_nom_m3h": 132.8,
+      "fa_min_m3h": 20.0,
+      "fa_max_m3h": 280.0,
+      "fa1_bounds_m3h": [
+        20.0,
+        175.0
+      ],
+      "fa2_bounds_m3h": [
+        0.0,
+        105.0
+      ],
+      "fsup_nom_m3h": 285.0,
+      "fmix_nom_m3h": 135.0,
+      "m_tot_nom_th": 41.0,
+      "alpha_acid_nom": 0.72,
+      "alpha_calc_nom": 0.5487804878048781,
+      "calcine_f3_frac": 0.0,
+      "cf_nom_gl": 170.0,
+      "csup_nom_gl": 25.0,
+      "cmix_nom_gl": 2.5,
+      "zn_fa_gl": 52.0,
+      "zn_sup_gl": 145.0,
+      "zn_mix_gl": 115.0,
+      "fe3_fa_gl": 0.05,
+      "fe3_sup_gl": 2.45,
+      "fe3_mix_gl": 0.12,
+      "w_zn_tot": 0.5483,
+      "beta_sol_nom": 0.91,
+      "w_zn_sulf": 0.009,
+      "theta_fast_zno": 0.72,
+      "w_fe2o3_react": 0.03,
+      "k_zno_fast": 2.8,
+      "k_zno_slow": 1.2,
+      "k_feox_diss": 0.26,
+      "k_fe_hyd": 1.65,
+      "k_fe_rediss": 1.55,
+      "ksp_fe_ref": 1800000000.0,
+      "enable_graded_fe_hydrolysis": false,
+      "fe_hyd_exponent": 3.0,
+      "fe_hyd_softplus_mol": 0.0015,
+      "csup_fe_hydrolysis_equiv_gl": 0.0,
+      "ph_passiv_onset": 3.63,
+      "passiv_exponent": 4.2,
+      "passiv_feoh3_gain": 1.2,
+      "temp_nom_c": 70.0,
+      "ea_zno_fast": 26000.0,
+      "ea_zno_slow": 38000.0,
+      "ea_feox": 45000.0,
+      "f_free_so4": 0.15,
+      "ka2_ref": 0.015,
+      "kw_ref": 1.58e-13,
+      "kh_zn_ref": 1.2e-08,
+      "gamma_h": 0.8
+    },
+    "disturbance": {
+      "scenario": "S3_multi_ou_drift",
+      "m_tot_bounds_th": [
+        18.0,
+        66.0
+      ],
+      "fsup_bounds_m3h": [
+        180.0,
+        465.0
+      ],
+      "fmix_bounds_m3h": [
+        0.0,
+        230.0
+      ],
+      "shift_hold_min_range": [
+        250,
+        420
+      ],
+      "shift_ramp_min": 11.0,
+      "alpha_acid_bounds": [
+        0.69,
+        0.81
+      ],
+      "alpha_acid_tau_min": 45.0,
+      "alpha_acid_sigma": 0.03,
+      "alpha_calc_bounds": [
+        0.56,
+        0.74
+      ],
+      "alpha_calc_tau_min": 55.0,
+      "alpha_calc_sigma": 0.038,
+      "cf_bounds_gl": [
+        138.0,
+        204.0
+      ],
+      "cf_ou_tau_min": 185.0,
+      "cf_ou_sigma_gl": 11.2,
+      "cf_switch_hold_min_range": [
+        300,
+        480
+      ],
+      "cf_switch_ramp_min": 15.0,
+      "csup_bounds_gl": [
+        13.0,
+        38.0
+      ],
+      "csup_ou_tau_min": 75.0,
+      "csup_ou_sigma_gl": 3.4,
+      "cmix_bounds_gl": [
+        1.8,
+        3.2
+      ],
+      "cmix_ou_tau_min": 175.0,
+      "cmix_ou_sigma_gl": 0.85,
+      "beta_sol_bounds": [
+        0.855,
+        0.955
+      ],
+      "beta_sol_ou_tau_min": 230.0,
+      "beta_sol_ou_sigma": 0.022,
+      "temp_bounds_c": [
+        68.0,
+        72.0
+      ],
+      "temp_ou_tau_min": 145.0,
+      "temp_ou_sigma_c": 2.0,
+      "enable_v2_calcine_batches": true,
+      "enable_v2_mineralogy_jumps": true,
+      "calcine_batch_hold_min_range": [
+        300,
+        540
+      ],
+      "calcine_batch_ramp_min": 10.0,
+      "theta_fast_batch_bounds": [
+        0.67,
+        0.77
+      ],
+      "mult_slow_batch_bounds": [
+        0.9,
+        1.1
+      ],
+      "mult_fast_batch_bounds": [
+        0.85,
+        1.18
+      ],
+      "enable_v2_acid_jumps": true,
+      "csup_switch_hold_min_range": [
+        240,
+        420
+      ],
+      "csup_switch_ramp_min": 12.0,
+      "enable_v2_vessel_mismatch": true,
+      "vessel_vol_mult_bounds": [
+        0.97,
+        1.03
+      ],
+      "kinetic_prefactor_mult_bounds": [
+        0.97,
+        1.03
+      ],
+      "enable_v2_unmeasured_water": true,
+      "f_unmeas_bounds_m3h": [
+        0.0,
+        3.2
+      ],
+      "cf_unmeas_gl": 0.5,
+      "zn_unmeas_gl": 80.0,
+      "enable_v2_fe_sup_coupling": false,
+      "fe3_sup_bounds_gl": [
+        1.3,
+        3.7
+      ],
+      "fe3_sup_csup_slope": 0.14,
+      "fe3_sup_ou_tau_min": 140.0,
+      "fe3_sup_ou_sigma_gl": 0.48,
+      "enable_v21_wide_regimes": true,
+      "enable_v21_nonstationary_drift": true,
+      "enable_v21_discrete_shocks": true,
+      "v21_regime_hold_min_range": [
+        480,
+        960
+      ],
+      "v21_regime_ramp_min": 10.0,
+      "v21_fmix_off_interval_range_min": [
+        540,
+        960
+      ],
+      "v21_fmix_off_dur_range_min": [
+        55,
+        130
+      ],
+      "v21_fsup_surge_interval_range_min": [
+        480,
+        1020
+      ],
+      "v21_fsup_surge_dur_range_min": [
+        90,
+        220
+      ],
+      "v21_fsup_surge_mag_range_m3h": [
+        80.0,
+        130.0
+      ],
+      "v21_calc_drop_interval_range_min": [
+        1080,
+        1980
+      ],
+      "v21_calc_drop_dur_range_min": [
+        90,
+        180
+      ],
+      "v21_calc_drop_frac_range": [
+        0.32,
+        0.44
+      ],
+      "v21_episode_cf_base_bounds": [
+        141.0,
+        197.0
+      ],
+      "v21_episode_beta_base_bounds": [
+        0.855,
+        0.952
+      ],
+      "v21_episode_csup_base_bounds": [
+        17.5,
+        33.0
+      ],
+      "v21_fa_feasible_bounds_m3h": [
+        26.0,
+        252.0
+      ],
+      "enable_v21_dual_valve_and_m3": true,
+      "v21_cut_head_minutes": 240,
+      "m1_bounds_th": [
+        13.0,
+        32.5
+      ],
+      "m2_bounds_th": [
+        9.0,
+        27.0
+      ],
+      "m12_copula_rho": 0.68,
+      "m12_hold_min_range": [
+        150,
+        510
+      ],
+      "m3_on_bounds_th": [
+        4.5,
+        12.0
+      ],
+      "m3_high_load_thr_th": 46.0,
+      "m3_high_load_on_prob": 0.62,
+      "m3_iso_shift_count_range": [
+        2,
+        4
+      ],
+      "m3_iso_shift_dur_range_min": [
+        75,
+        150
+      ],
+      "m3_iso_shift_mag_bounds_th": [
+        5.0,
+        8.0
+      ],
+      "enable_v22_regime_week": true,
+      "enable_secondary_disturbances": true,
+      "v22_target_regime_shares": [
+        0.55,
+        0.15,
+        0.15,
+        0.08,
+        0.07
+      ],
+      "v22_r1_m1_bounds_th": [
+        20.0,
+        26.0
+      ],
+      "v22_r1_m2_bounds_th": [
+        15.0,
+        24.0
+      ],
+      "v22_r1_fsup_bounds_m3h": [
+        235.0,
+        355.0
+      ],
+      "v22_r1_fmix_bounds_m3h": [
+        85.0,
+        190.0
+      ],
+      "v22_r1_hold_min_range": [
+        960,
+        1800
+      ],
+      "v22_r2_m1_bounds_th": [
+        16.0,
+        20.0
+      ],
+      "v22_r2_m2_bounds_th": [
+        12.0,
+        16.0
+      ],
+      "v22_r2_fsup_bounds_m3h": [
+        205.0,
+        295.0
+      ],
+      "v22_r2_fmix_bounds_m3h": [
+        76.0,
+        165.0
+      ],
+      "v22_r2_hold_min_range": [
+        840,
+        1560
+      ],
+      "v22_r3_m1_bounds_th": [
+        25.0,
+        30.0
+      ],
+      "v22_r3_m2_bounds_th": [
+        25.0,
+        26.0
+      ],
+      "v22_r3_m3_bounds_th": [
+        5.0,
+        12.0
+      ],
+      "v22_r3_fsup_bounds_m3h": [
+        285.0,
+        388.0
+      ],
+      "v22_r3_fmix_bounds_m3h": [
+        95.0,
+        198.0
+      ],
+      "v22_r3_hold_min_range": [
+        840,
+        1560
+      ],
+      "v22_r4a_m3_bounds_th": [
+        5.0,
+        10.0
+      ],
+      "v22_r4a_tiers_th": [
+        5.0,
+        7.0,
+        8.0,
+        10.0
+      ],
+      "v22_r4a_phys_hold_min_range": [
+        165,
+        315
+      ],
+      "v22_r4a_wake_min": 105,
+      "v22_r4a_hold_min_range": [
+        270,
+        420
+      ],
+      "v22_r4a_ramp_min_range": [
+        8,
+        12
+      ],
+      "v22_r4b_fsup_bounds_m3h": [
+        320.0,
+        382.0
+      ],
+      "v22_r4b_phys_hold_min_range": [
+        50,
+        115
+      ],
+      "v22_r4b_wake_min": 95,
+      "v22_r4b_hold_min_range": [
+        145,
+        210
+      ],
+      "v22_r4b_ramp_min_range": [
+        3,
+        6
+      ],
+      "v22_calcine_tier_hold_min_range": [
+        185,
+        460
+      ],
+      "v22_calcine_step_ramp_min_range": [
+        8,
+        14
+      ],
+      "v22_feeder_stagger_min_range": [
+        45,
+        105
+      ],
+      "v22_m3_overflow_threshold_th": 50.0,
+      "v22_m3_overflow_hold_min_range": [
+        115,
+        300
+      ],
+      "v22_m3_shoulder_prob": 0.065,
+      "v22_fsup_async_hold_min_range": [
+        150,
+        370
+      ],
+      "v22_fsup_async_bounds_m3h": [
+        205.0,
+        388.0
+      ],
+      "v22_fsup_load_coupling": 3.6,
+      "v22_fmix_async_hold_min_range": [
+        145,
+        360
+      ],
+      "v22_fmix_async_bounds_m3h": [
+        76.0,
+        198.0
+      ],
+      "v22_hidden_cf_wake_min": 115,
+      "v22_hidden_comp_wake_min": 105,
+      "v22_feed_step_wake_min": 95,
+      "v22_macro_ramp_min_range": [
+        10,
+        18
+      ],
+      "v22_m12_async_offset_min_range": [
+        45,
+        105
+      ],
+      "v22_liq_substep_hold_min_range": [
+        180,
+        440
+      ],
+      "v22_liq_substep_delta_m3h_range": [
+        18.0,
+        36.0
+      ],
+      "v22_primary_batch_hold_min_range": [
+        720,
+        1560
+      ],
+      "v22_primary_batch_ramp_min_range": [
+        25,
+        45
+      ],
+      "v22_cf_bounds_gl": [
+        138.0,
+        204.0
+      ],
+      "v22_cf_ripple_gl": 2.5,
+      "v22_beta_bounds": [
+        0.855,
+        0.955
+      ],
+      "v22_beta_ripple": 0.004,
+      "v22_sec_csup_bounds_gl": [
+        13.0,
+        38.0
+      ],
+      "v22_sec_cmix_bounds_gl": [
+        1.8,
+        3.2
+      ],
+      "v22_sec_temp_bounds_c": [
+        68.0,
+        72.0
+      ],
+      "v22_sec_unmeas_bounds_m3h": [
+        0.0,
+        3.2
+      ],
+      "v22_sec_theta_fast_bounds": [
+        0.67,
+        0.77
+      ],
+      "v22_sec_mult_slow_bounds": [
+        0.9,
+        1.1
+      ],
+      "enable_v25_latent_clusters": true,
+      "v25_latent_scale": 0.45,
+      "v25_cluster_hold_min_range": [
+        210,
+        450
+      ],
+      "v25_cluster_ramp_min_range": [
+        5,
+        15
+      ],
+      "v25_cf_bounds_gl": [
+        138.0,
+        204.0
+      ],
+      "v25_beta_bounds": [
+        0.855,
+        0.955
+      ],
+      "v25_csup_bounds_gl": [
+        13.0,
+        38.0
+      ],
+      "v25_tit_interval_min": 25,
+      "v25_tit_delay_min": 5,
+      "v25_lab_interval_min": 60,
+      "v25_lab_delay_min": 20,
+      "v25_offlog_smooth_tau_min": 12.0
+    },
+    "instrument": {
+      "valve_tau_min": 0.5,
+      "valve_max_slew_m3h_per_min": 18.0,
+      "sigma_fa1_m3h": 0.22,
+      "sigma_fa2_m3h": 0.18,
+      "sigma_fsup_m3h": 0.35,
+      "sigma_fmix_m3h": 0.25,
+      "sigma_m1_th": 0.08,
+      "sigma_m2_th": 0.06,
+      "sigma_m3_th": 0.06,
+      "belt_bias_bounds": [
+        -0.018,
+        0.018
+      ],
+      "belt_bias_tau_min": 210.0,
+      "belt_bias_sigma": 0.008,
+      "expose_m3_meas": true,
+      "stiction_fa1_m3h": 0.6,
+      "stiction_fa2_m3h": 0.4,
+      "fa2_zero_seat_m3h": 0.5,
+      "dual_valve_max_slew_m3h_per_min": 12.0,
+      "ph_delay_min": 3,
+      "ph_cell_tau_min": 2.0,
+      "ph_ar1_rho": 0.85,
+      "ph_noise_sigma": 0.01,
+      "ph_drift_bounds": [
+        -0.018,
+        0.018
+      ],
+      "ph_drift_tau_min": 340.0,
+      "ph_drift_sigma": 0.008,
+      "enable_v2_ph_probe": false,
+      "ph_v2_delay_range_min": [
+        6,
+        9
+      ],
+      "ph_v2_tau_clean_min": 2.5,
+      "ph_v2_tau_fouled_min": 5.5,
+      "ph_v2_fouling_span_min": 840.0,
+      "ph_v2_flush_interval_range_min": [
+        720,
+        960
+      ],
+      "ph_v2_flush_hold_min": 4,
+      "valve_stiction_m3h": 2.0
+    },
+    "controller": {
+      "target_ph": 3.25,
+      "band_low": 3.0,
+      "band_high": 3.5,
+      "manual_check_interval_min": 10,
+      "manual_cooldown_min": 24,
+      "manual_deadband": 0.07,
+      "manual_quant_step_m3h": 3.5,
+      "manual_ff_attention": 0.75,
+      "manual_kp": 19.0,
+      "manual_ki": 0.25,
+      "manual_kd": 115.0,
+      "naive_kp": 76.0,
+      "naive_ki": 2.62,
+      "naive_kd": 25.0,
+      "ind_kp": 12.0,
+      "ind_ki": 0.042,
+      "ind_kd": 42.0,
+      "ind_deriv_ema_alpha": 0.21,
+      "ind_int_limit_m3h": 165.0,
+      "slew_up_m3h_per_min": 6.5,
+      "slew_down_m3h_per_min": 6.5,
+      "interlock_ph_threshold": 2.7,
+      "interlock_cut_m3h": 5.0,
+      "ff_kp": 31.0,
+      "ff_ki": 0.5,
+      "ff_kd": 165.0,
+      "ff_lead_tau1_min": 32.0,
+      "fb_5min_gain_scale": 1.0,
+      "exp_sigma_m3h": 2.0,
+      "exp_clip_m3h": 5.0,
+      "exp_tau_min": 20.0,
+      "ind_g_fb": 1.0,
+      "ind_ki_scale": 1.0,
+      "ind_ctrl_deadband_ph": 0.075,
+      "ind_exp_sigma_m3h": 2.0,
+      "ff_g_fb": 0.82,
+      "ff_ki_scale": 0.5,
+      "ff_ctrl_deadband_ph": 0.052,
+      "v21_static_ff_mode": true,
+      "v21_sp_lean_ph": 0.0,
+      "v21_exp_sigma_m3h": 2.0,
+      "v21_exp_clip_m3h": 5.0
+    },
+    "reward": {
+      "target_ph": 3.25,
+      "band_low": 3.0,
+      "band_high": 3.5,
+      "in_band_quad_weight": 0.8,
+      "over_acid_weight": 12.0,
+      "under_acid_weight": 6.0,
+      "slew_penalty_weight": 0.08,
+      "slew_norm_m3h": 20.0
+    },
+    "multi_rate": {
+      "decision_minutes": 5,
+      "window_len": 20,
+      "obs_channels": 8,
+      "act_dim": 2,
+      "warmup_steps": 0,
+      "cut_head_steps": 48,
+      "episode_steps": 1440,
+      "gamma": 0.97,
+      "dual_slew_norm_m3h": 20.0,
+      "fa1_min_acid_ore_ratio": 1.9,
+      "fa1_sludge_weight": 0.25,
+      "fa2_split_comfort_max": 0.46,
+      "fa2_split_weight": 0.35,
+      "target_ph": 3.25,
+      "band_low": 3.0,
+      "band_high": 3.5,
+      "in_band_quad_weight": 0.65,
+      "over_acid_lin_weight": 3.2,
+      "over_acid_quad_coef": 2.0,
+      "under_acid_lin_weight": 2.4,
+      "under_acid_quad_coef": 2.5,
+      "cmd_slew_weight": 0.06,
+      "cmd_slew_norm_m3h": 25.0,
+      "reward_clip_min": -1.0,
+      "reward_clip_max": 1.0,
+      "enable_v2_diverse_warmup": true,
+      "warmup_sp_bias_bounds": [
+        -0.2,
+        0.28
+      ],
+      "use_v22_zero_crossing_reward": true,
+      "use_v22_fixed_cut_head": true,
+      "v22_over_tanh_scale": 0.18,
+      "v22_under_tanh_scale": 0.24
+    }
+  },
+  "version": "v2",
+  "stage": "V2_5_2D",
+  "rho": 1.0,
+  "latent_scale": 0.45,
+  "unique_collect_seeds": 30,
+  "collection_wall_sec": 46.45
+}

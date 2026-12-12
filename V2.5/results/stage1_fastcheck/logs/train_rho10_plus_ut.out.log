@@ -1,0 +1,2 @@
+[TrainDone] rho10_plus_ut   | IQL    | 40000 steps in 430.7s | parity=1.12e-07
+[TrainDone] rho10_plus_ut   | TD3_BC | 40000 steps in 307.9s | parity=2.64e-07
